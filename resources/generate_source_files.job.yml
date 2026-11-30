@@ -1,0 +1,11 @@
+# One-time job: writes the synthetic source files into the landing volume (seeded, so reruns give the same data).
+resources:
+  jobs:
+    generate_source_files:
+      name: Generate synthetic source files
+      tasks:
+        - task_key: generate
+          notebook_task:
+            notebook_path: ../ingest/generate_source_files.py
+            base_parameters:
+              landing_path: /Volumes/${var.catalog}/raw/landing

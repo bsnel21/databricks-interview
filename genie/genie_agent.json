@@ -2,24 +2,764 @@
   "version": 2,
   "config": {
     "sample_questions": [
-      {"id": "a0000000000000000000000000000001", "question": ["Which region brings in the most net revenue?"]},
-      {"id": "a0000000000000000000000000000002", "question": ["How did daily net revenue trend over the last week?"]},
-      {"id": "a0000000000000000000000000000003", "question": ["Which days were unusually strong or weak for a region?"]},
-      {"id": "a0000000000000000000000000000004", "question": ["What is the average order value in each region?"]}
+      {
+        "id": "a0000000000000000000000000000001",
+        "question": [
+          "How much 2027 revenue is at risk, and from which members?"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000002",
+        "question": [
+          "Who are the top 10 members we should call first, and what should we say?"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000003",
+        "question": [
+          "Why are first-year members not renewing?"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000004",
+        "question": [
+          "Why do sales, ticketing and finance report different renewal numbers?"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000005",
+        "question": [
+          "Are we ahead of or behind last year's pace?"
+        ]
+      }
     ]
   },
   "data_sources": {
     "tables": [
       {
-        "identifier": "databricks_interview.gold.gold_daily_revenue",
-        "description": ["One row per order date and region. Counts only valid orders: void, test and unreadable orders are already excluded."],
+        "identifier": "databricks_interview.gold.gold_game_day_attendance",
+        "description": [
+          "One row per 2026 home game and member tenure group: member tickets held, scanned and not used. Use it for ticket use by game, month, weekday, opponent, giveaway or tenure group. Synthetic schedule and scans."
+        ],
         "column_configs": [
-          {"column_name": "gross_revenue", "description": ["Revenue before discounts, in USD."], "synonyms": ["gross sales", "revenue before discounts"]},
-          {"column_name": "net_revenue", "description": ["Revenue after discounts, in USD. The default meaning of 'revenue' and 'sales'."], "synonyms": ["revenue", "sales", "net sales"]},
-          {"column_name": "net_revenue_vs_region_average", "description": ["Net revenue on this day divided by the region's average day. 1.0 is a typical day; 2.0 is double; 0.5 is half."], "synonyms": ["compared with normal", "vs average", "unusual"]},
-          {"column_name": "order_count", "description": ["Number of valid orders on this day in this region."], "synonyms": ["orders", "number of orders"]},
-          {"column_name": "order_date", "description": ["The day the orders were placed."], "synonyms": ["date", "day"]},
-          {"column_name": "region", "description": ["Sales region: North, South, East or West."], "synonyms": ["area", "territory"], "enable_format_assistance": true, "enable_entity_matching": true}
+          {
+            "column_name": "day_of_week",
+            "description": [
+              "Day of the week of the game."
+            ],
+            "synonyms": [
+              "weekday"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "game_date",
+            "description": [
+              "Date of the home game."
+            ],
+            "synonyms": [
+              "date",
+              "game day"
+            ]
+          },
+          {
+            "column_name": "game_id",
+            "description": [
+              "Unique game code."
+            ],
+            "synonyms": [
+              "game"
+            ]
+          },
+          {
+            "column_name": "game_month",
+            "description": [
+              "First day of the month of the game, for monthly totals."
+            ],
+            "synonyms": [
+              "month"
+            ]
+          },
+          {
+            "column_name": "is_giveaway",
+            "description": [
+              "True when the game had a giveaway promotion."
+            ],
+            "synonyms": [
+              "giveaway",
+              "promotion"
+            ]
+          },
+          {
+            "column_name": "opponent",
+            "description": [
+              "Visiting team."
+            ],
+            "synonyms": [
+              "team",
+              "against",
+              "vs"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "season_half",
+            "description": [
+              "'First half' or 'Second half' of the season."
+            ],
+            "synonyms": [
+              "half",
+              "part of season"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "tenure_group",
+            "description": [
+              "Member tenure group: 'First year', '2 to 4 years' or '5+ years'."
+            ],
+            "synonyms": [
+              "tenure",
+              "loyalty"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "ticket_use_rate",
+            "description": [
+              "tickets_scanned divided by tickets_held for this row (0 to 1). Across rows, recompute as SUM(tickets_scanned) / SUM(tickets_held)."
+            ],
+            "synonyms": [
+              "attendance rate",
+              "ticket use",
+              "use rate"
+            ]
+          },
+          {
+            "column_name": "tickets_held",
+            "description": [
+              "Member tickets held for the game."
+            ],
+            "synonyms": [
+              "tickets",
+              "seats held"
+            ]
+          },
+          {
+            "column_name": "tickets_not_used",
+            "description": [
+              "Member tickets held but not scanned."
+            ],
+            "synonyms": [
+              "no-shows",
+              "empty seats",
+              "unused tickets"
+            ]
+          },
+          {
+            "column_name": "tickets_scanned",
+            "description": [
+              "Member tickets scanned at the gate."
+            ],
+            "synonyms": [
+              "attended",
+              "scans",
+              "tickets used"
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "databricks_interview.gold.gold_member_renewal_outlook",
+        "description": [
+          "One row per 2026 season-ticket member (the headline table), as of Nov 30, 2026: renewal status, annual value, renewal chance, value at risk, call priority, main concern and the recommended next action. Use it for 'who', 'how much' and 'what should we say' questions. Synthetic data."
+        ],
+        "column_configs": [
+          {
+            "column_name": "account_id",
+            "description": [
+              "Account code from the ticketing system."
+            ],
+            "synonyms": [
+              "account"
+            ]
+          },
+          {
+            "column_name": "annual_value_usd",
+            "description": [
+              "What the member pays for one season, in USD."
+            ],
+            "synonyms": [
+              "annual value",
+              "season value",
+              "ticket revenue",
+              "revenue per member"
+            ]
+          },
+          {
+            "column_name": "assigned_rep",
+            "description": [
+              "Sales rep assigned to the member in the CRM."
+            ],
+            "synonyms": [
+              "rep",
+              "account manager",
+              "sales rep",
+              "owner"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "attendance_trend",
+            "description": [
+              "'Falling' when the share of tickets scanned dropped 20 points or more from the first to the second half of the 2026 season, otherwise 'Steady'."
+            ],
+            "synonyms": [
+              "attendance",
+              "usage trend",
+              "engagement"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "call_priority",
+            "description": [
+              "Order to call undecided members: 1 is the largest value at risk. Empty for renewed and declined members. Sort ascending for 'who should we call first'."
+            ],
+            "synonyms": [
+              "priority",
+              "call first",
+              "call order",
+              "who to call"
+            ]
+          },
+          {
+            "column_name": "cleared_date",
+            "description": [
+              "Date the first 2027 payment cleared in finance. Empty if not cleared."
+            ],
+            "synonyms": [
+              "payment date",
+              "paid date"
+            ]
+          },
+          {
+            "column_name": "crm_renewal_status",
+            "description": [
+              "What the sales CRM says: Renewed, Declined, or other. Can include verbal yeses, so it is not the official status."
+            ],
+            "synonyms": [
+              "sales status",
+              "crm status"
+            ]
+          },
+          {
+            "column_name": "expected_2027_revenue_usd",
+            "description": [
+              "Annual value times renewal chance: the revenue expected from this member in 2027, in USD. An estimate."
+            ],
+            "synonyms": [
+              "expected revenue",
+              "expected 2027 revenue"
+            ]
+          },
+          {
+            "column_name": "first_half_ticket_use",
+            "description": [
+              "Share of the member's tickets scanned at the gate in the first half of the 2026 season (0 to 1)."
+            ],
+            "synonyms": [
+              "early season attendance"
+            ]
+          },
+          {
+            "column_name": "is_officially_renewed",
+            "description": [
+              "True when officially renewed (a 2027 order exists AND the first payment cleared). The default meaning of 'renewed'."
+            ],
+            "synonyms": [
+              "renewed",
+              "officially renewed"
+            ]
+          },
+          {
+            "column_name": "is_undecided",
+            "description": [
+              "True when the member is neither officially renewed nor declined. Filter on this for 'who is still open' and for value at risk."
+            ],
+            "synonyms": [
+              "undecided",
+              "open",
+              "not yet renewed",
+              "still open",
+              "haven't decided"
+            ]
+          },
+          {
+            "column_name": "last_contact_date",
+            "description": [
+              "Date of the rep's last contact with the member in the CRM."
+            ],
+            "synonyms": [
+              "last contacted",
+              "last touch"
+            ]
+          },
+          {
+            "column_name": "latest_note",
+            "description": [
+              "Text of the member's latest call note that raises a concern (a positive note only if there is none). Empty if no note."
+            ],
+            "synonyms": [
+              "call note",
+              "note",
+              "comment"
+            ]
+          },
+          {
+            "column_name": "main_concern",
+            "description": [
+              "The main reason in the member's latest concern call note, sorted by AI, so it can be wrong. Values: Price, Seat location, Team performance, Cannot attend enough games, Service or ballpark experience, Positive or no concern, and 'No note on file' (unknown, NOT 'no concern')."
+            ],
+            "synonyms": [
+              "concern",
+              "reason",
+              "objection",
+              "why",
+              "issue"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "member_id",
+            "description": [
+              "Unique member number. One row per member."
+            ],
+            "synonyms": [
+              "member",
+              "member number"
+            ]
+          },
+          {
+            "column_name": "member_name",
+            "description": [
+              "Name of the season-ticket member (synthetic)."
+            ],
+            "synonyms": [
+              "member",
+              "name",
+              "customer",
+              "who"
+            ]
+          },
+          {
+            "column_name": "member_since",
+            "description": [
+              "First season as a season-ticket member (year)."
+            ],
+            "synonyms": [
+              "joined",
+              "start year"
+            ]
+          },
+          {
+            "column_name": "official_renewal_date",
+            "description": [
+              "Date the member became officially renewed (the later of order date and cleared date). Empty if not renewed."
+            ],
+            "synonyms": [
+              "renewal date",
+              "renewed on"
+            ]
+          },
+          {
+            "column_name": "order_date",
+            "description": [
+              "Date the 2027 renewal order was created in ticketing. Empty if no order."
+            ],
+            "synonyms": [
+              "order date"
+            ]
+          },
+          {
+            "column_name": "plan_type",
+            "description": [
+              "Ticket plan: Full Season, Half Season or Quarter Season."
+            ],
+            "synonyms": [
+              "plan",
+              "package"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "recommended_action",
+            "description": [
+              "Suggested next step for the call or follow-up, based on the status and main concern, for example 'Offer a payment plan or smaller plan' or 'Fix the payment'."
+            ],
+            "synonyms": [
+              "what to say",
+              "next step",
+              "action",
+              "talking point",
+              "next best action"
+            ]
+          },
+          {
+            "column_name": "renewal_chance",
+            "description": [
+              "Chance the member renews, from 0 to 1. 1 for renewed, 0 for declined, and for undecided members the share of last year's similar members (same tenure group and attendance trend) who were still undecided on the same date and renewed in the end. An estimate."
+            ],
+            "synonyms": [
+              "chance",
+              "likelihood",
+              "probability",
+              "propensity"
+            ]
+          },
+          {
+            "column_name": "renewal_status",
+            "description": [
+              "Where the member stands for 2027: 'Renewed' (officially: order exists AND first payment cleared), 'Declined', 'Ordered, payment not cleared', 'Paid, no order', 'Verbal yes only' (rep says yes, no order or payment), 'No decision yet'. Everything except Renewed and Declined is undecided."
+            ],
+            "synonyms": [
+              "status",
+              "renewal state"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "satisfaction_score",
+            "description": [
+              "Latest survey satisfaction score for the member (higher is better). Empty when no survey."
+            ],
+            "synonyms": [
+              "satisfaction",
+              "survey score"
+            ]
+          },
+          {
+            "column_name": "seat_tier",
+            "description": [
+              "Seat tier: Club, Lower Infield, Lower Outfield or Upper."
+            ],
+            "synonyms": [
+              "seat",
+              "section",
+              "tier"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "seats",
+            "description": [
+              "Number of seats the member holds."
+            ],
+            "synonyms": [
+              "tickets",
+              "number of seats"
+            ]
+          },
+          {
+            "column_name": "second_half_ticket_use",
+            "description": [
+              "Share of the member's tickets scanned at the gate in the second half of the 2026 season (0 to 1)."
+            ],
+            "synonyms": [
+              "late season attendance"
+            ]
+          },
+          {
+            "column_name": "tenure_group",
+            "description": [
+              "How long the member has held season tickets: 'First year', '2 to 4 years' or '5+ years'."
+            ],
+            "synonyms": [
+              "tenure",
+              "years as member",
+              "loyalty",
+              "first-year",
+              "new members"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "tenure_years",
+            "description": [
+              "Number of years as a season-ticket member."
+            ],
+            "synonyms": [
+              "years",
+              "years as member"
+            ]
+          },
+          {
+            "column_name": "value_at_risk_usd",
+            "description": [
+              "Annual value times (1 minus renewal chance), only for undecided members; 0 for renewed and declined members. An estimate of 2027 revenue that may be lost, not a certainty. SUM it for the total at risk."
+            ],
+            "synonyms": [
+              "revenue at risk",
+              "at risk",
+              "value at risk",
+              "money at risk",
+              "exposure"
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "databricks_interview.gold.gold_renewal_count_by_system",
+        "description": [
+          "One row per definition of 'renewed' as of Nov 30, 2026: what Sales (CRM), Ticketing, Finance would each report, beside the Official definition. Use it to explain why teams report different renewal numbers. Synthetic data."
+        ],
+        "column_configs": [
+          {
+            "column_name": "definition",
+            "description": [
+              "Plain-language definition of 'renewed' that system uses."
+            ],
+            "synonyms": [
+              "meaning",
+              "rule"
+            ]
+          },
+          {
+            "column_name": "members_renewed",
+            "description": [
+              "Number of members counted as renewed under this definition."
+            ],
+            "synonyms": [
+              "renewed",
+              "renewals",
+              "renewal count"
+            ]
+          },
+          {
+            "column_name": "renewal_rate",
+            "description": [
+              "Members renewed divided by total members under this definition (0 to 1)."
+            ],
+            "synonyms": [
+              "renewal rate",
+              "rate",
+              "percent renewed"
+            ]
+          },
+          {
+            "column_name": "reported_by",
+            "description": [
+              "Which system or team reports this number: 'Sales (CRM)', 'Ticketing', 'Finance' or 'Official'."
+            ],
+            "synonyms": [
+              "system",
+              "team",
+              "source",
+              "department"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "sort_order",
+            "description": [
+              "Display order of the rows: 1 Sales, 2 Ticketing, 3 Finance, 4 Official."
+            ]
+          },
+          {
+            "column_name": "total_members",
+            "description": [
+              "Total 2026 season-ticket members (the same for every row)."
+            ],
+            "synonyms": [
+              "members",
+              "total"
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "databricks_interview.gold.gold_renewal_pace",
+        "description": [
+          "One row per campaign and day since renewals opened (Oct 1): cumulative officially renewed members and rate. 'This year (2027 renewals)' stops at day 60 (Nov 30, 2026); 'Last year (2026 renewals)' runs to day 106 (Jan 15 deadline). Compare both at the same days_since_open. Campaign dates are assumed. Synthetic data."
+        ],
+        "column_configs": [
+          {
+            "column_name": "calendar_date",
+            "description": [
+              "Calendar date of that day of the campaign."
+            ],
+            "synonyms": [
+              "date"
+            ]
+          },
+          {
+            "column_name": "campaign",
+            "description": [
+              "'This year (2027 renewals)' or 'Last year (2026 renewals)'."
+            ],
+            "synonyms": [
+              "year",
+              "season",
+              "campaign year"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "days_since_open",
+            "description": [
+              "Days since renewals opened on Oct 1. Use the same value for both campaigns to compare pace; this year's latest day is 60."
+            ],
+            "synonyms": [
+              "day",
+              "day number",
+              "days in"
+            ]
+          },
+          {
+            "column_name": "renewal_rate_to_date",
+            "description": [
+              "renewed_to_date divided by total_members (0 to 1)."
+            ],
+            "synonyms": [
+              "renewal rate",
+              "pace",
+              "percent renewed"
+            ]
+          },
+          {
+            "column_name": "renewed_to_date",
+            "description": [
+              "Cumulative members officially renewed up to and including this day. Already cumulative: never sum it across days."
+            ],
+            "synonyms": [
+              "renewed",
+              "renewals so far",
+              "cumulative renewals"
+            ]
+          },
+          {
+            "column_name": "total_members",
+            "description": [
+              "Members in that campaign's base (the same for every day)."
+            ],
+            "synonyms": [
+              "members",
+              "total members"
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "databricks_interview.gold.gold_similar_member_rates",
+        "description": [
+          "One row per tenure group and attendance trend: how last year's similar members behaved. renewal_chance is the rate behind this year's chance estimates for undecided members. Synthetic data."
+        ],
+        "column_configs": [
+          {
+            "column_name": "all_members",
+            "description": [
+              "Last year's members in this group."
+            ],
+            "synonyms": [
+              "members"
+            ]
+          },
+          {
+            "column_name": "all_renewed",
+            "description": [
+              "Last year's members in this group who renewed by the deadline."
+            ],
+            "synonyms": [
+              "renewed"
+            ]
+          },
+          {
+            "column_name": "attendance_trend",
+            "description": [
+              "'Falling' or 'Steady' ticket use between halves of last season."
+            ],
+            "synonyms": [
+              "attendance",
+              "usage trend"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "eventually_renewed",
+            "description": [
+              "Of those undecided members, how many renewed by the deadline."
+            ],
+            "synonyms": [
+              "came back",
+              "late renewals"
+            ]
+          },
+          {
+            "column_name": "overall_renewal_rate",
+            "description": [
+              "all_renewed divided by all_members (0 to 1). Includes members who had already renewed early, so it is NOT the chance for undecided members."
+            ],
+            "synonyms": [
+              "overall rate",
+              "final renewal rate"
+            ]
+          },
+          {
+            "column_name": "rate_basis",
+            "description": [
+              "Which group the renewal_chance is based on: same tenure and attendance trend, or same tenure only (small group)."
+            ],
+            "synonyms": [
+              "basis"
+            ]
+          },
+          {
+            "column_name": "renewal_chance",
+            "description": [
+              "eventually_renewed divided by undecided_members (0 to 1), or the whole tenure group's rate if the group has under 20 undecided members. The chance used for this year's undecided members."
+            ],
+            "synonyms": [
+              "chance",
+              "likelihood",
+              "probability",
+              "late renewal rate"
+            ]
+          },
+          {
+            "column_name": "tenure_group",
+            "description": [
+              "'First year', '2 to 4 years' or '5+ years'."
+            ],
+            "synonyms": [
+              "tenure",
+              "loyalty"
+            ],
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "undecided_members",
+            "description": [
+              "Last year's members in the group still undecided on Nov 30, 2025 (the same date as this year's as-of date)."
+            ],
+            "synonyms": [
+              "undecided last year"
+            ]
+          }
         ]
       }
     ]
@@ -29,35 +769,140 @@
       {
         "id": "b0000000000000000000000000000001",
         "content": [
-          "Audience: a business stakeholder deciding where to focus sales effort. Answer in plain language, lead with the number, and keep it short.\n",
-          "'Revenue' and 'sales' mean net_revenue unless the user says gross.\n",
-          "Relative periods ('last week', 'recently') are measured back from the latest order_date in the table, not from today, because the data may lag. Say which dates the answer covers.\n",
-          "Average order value is SUM(net_revenue) / SUM(order_count), never an average of daily averages.\n",
-          "A day is unusual when net_revenue_vs_region_average is at least 1.5 (strong) or at most 0.5 (weak).\n",
-          "Show money in USD with two decimals."
+          "REQUIRED RULES: (1) 'Renewed' ALWAYS means officially renewed: a 2027 order exists AND the first payment cleared (is_officially_renewed). Use another definition only if the user names a system (Sales or CRM, Ticketing, Finance); those counts are in gold_renewal_count_by_system. (2) Never average rates: compute rates as SUM(numerator) / SUM(denominator). (3) In gold_renewal_pace, compare both campaigns at the SAME days_since_open (this year's latest day is 60) and never sum renewed_to_date across days, because it is already cumulative.\n",
+          "Audience: a business executive deciding which season-ticket members to contact first, what to say, and how much 2027 revenue is at risk. Lead with the answer in one or two plain sentences, then show a short table. No jargon. When a question asks 'how much' and 'who', state the total first (for value at risk, the SUM across ALL undecided members and how many members), then the top members.\n",
+          "As-of date is Nov 30, 2026; say so when it matters. Do not use today's date.\n",
+          "Which table: gold_member_renewal_outlook (one row per member) for who, how much, why and what to say. gold_renewal_count_by_system for why teams report different renewal numbers. gold_renewal_pace for ahead or behind last year. gold_similar_member_rates for how the renewal chance is built. gold_game_day_attendance for ticket use by game, month or group.\n",
+          "Definitions: undecided = not officially renewed and not declined (is_undecided). Value at risk = annual value x (1 - renewal chance), summed over undecided members (value_at_risk_usd); it is an estimate, not a certainty, and renewed and declined members are 0. Renewal chance comes from last year's similar members (same tenure group and attendance trend) who were still undecided on the same date and renewed in the end. 'Who should we call' = undecided members ordered by call_priority ascending. 'What should we say' = recommended_action, with main_concern.\n",
+          "main_concern was sorted by AI from call notes, so it can be wrong. 'No note on file' means unknown, not 'no concern'. For 'why' questions, show main_concern and ticket use (attendance_trend, ticket_use_rate) for the group as evidence, use the words 'associated with' or 'most common among undecided members' (never 'the reasons are' or 'because'), say this does not prove a cause, and mention how many members have no note.\n",
+          "If asked whether the data is real, say it is synthetic, not real Mariners data. If asked for something the data does not hold (real Mariners figures, true causes, other seasons), say so plainly instead of guessing.\n",
+          "Show money in USD rounded to the dollar and rates as percentages.",
+          "\nFOLLOW-UP QUESTIONS: keep every filter from the earlier question in the conversation (for example tenure_group and attendance_trend) unless the user asks to widen it. 'They', 'that group' and 'why' refer to the group just discussed. The SQL must contain the same filters the answer text claims. If the SQL has no such filter, do not describe the result as that group.\n",
+          "REVENUE IF THEY LEAVE: two different numbers. 'At risk' or 'likely to lose' means SUM(value_at_risk_usd), an estimate weighted by the chance each member leaves. 'If all of them leave', 'if they do not come back', 'worst case', 'maximum exposure' or 'total exposure' means SUM(annual_value_usd) of undecided members. Say which one is given, and for exposure questions give both.\n",
+          "PROPORTIONS: never say 'half', 'most', 'majority' or similar unless the percentage was calculated; state the counts instead.\n",
+          "NEXT-STEP STAGES of undecided members (same as the dashboard, they do not overlap): 'Said yes, not finished' = renewal_status IN ('Verbal yes only','Ordered, payment not cleared','Paid, no order'). 'Needs a call or note' = renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file'). 'Contacted and noted, no decision' = all other 'No decision yet'. The goal for the first two is 0. 'Not contacted' questions: say that CRM status and call notes can disagree. Never use last_contact_date to say when or whether a member was contacted: it is filled in even for members CRM marks Not Contacted.\n",
+          "REPS: assigned_rep NULL means 'No rep assigned'; include those members. Do not rank reps or call them better or worse: groups are small and differences can be chance, and renewals are not credited to a rep's calls. 'Last 7 days' means official_renewal_date > DATE'2026-11-23'.\n",
+          "When giving dollars next to a member count, the dollars must be for exactly those members.\n"
         ]
       }
     ],
     "example_question_sqls": [
       {
         "id": "b0000000000000000000000000000002",
-        "question": ["Which region brings in the most net revenue?"],
-        "sql": ["SELECT gold_daily_revenue.region, SUM(gold_daily_revenue.net_revenue) AS net_revenue\nFROM databricks_interview.gold.gold_daily_revenue AS gold_daily_revenue\nGROUP BY gold_daily_revenue.region\nORDER BY net_revenue DESC"]
+        "question": [
+          "How much 2027 revenue is at risk, and from which members?"
+        ],
+        "sql": [
+          "SELECT SUM(value_at_risk_usd) OVER () AS total_value_at_risk_usd, COUNT(*) OVER () AS undecided_members, call_priority, member_name, tenure_group, annual_value_usd, value_at_risk_usd\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided\nORDER BY value_at_risk_usd DESC\nLIMIT 10"
+        ]
       },
       {
         "id": "b0000000000000000000000000000003",
-        "question": ["How did daily net revenue trend over the last week?"],
-        "sql": ["SELECT gold_daily_revenue.order_date, SUM(gold_daily_revenue.net_revenue) AS net_revenue\nFROM databricks_interview.gold.gold_daily_revenue AS gold_daily_revenue\nWHERE gold_daily_revenue.order_date > (SELECT MAX(order_date) FROM databricks_interview.gold.gold_daily_revenue) - INTERVAL 7 DAYS\nGROUP BY gold_daily_revenue.order_date\nORDER BY gold_daily_revenue.order_date"]
+        "question": [
+          "How much 2027 revenue is at risk?"
+        ],
+        "sql": [
+          "SELECT COUNT(*) AS undecided_members, SUM(annual_value_usd) AS annual_value_usd, SUM(value_at_risk_usd) AS value_at_risk_usd\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided"
+        ]
       },
       {
         "id": "b0000000000000000000000000000004",
-        "question": ["Which days were unusually strong or weak for a region?"],
-        "sql": ["SELECT gold_daily_revenue.order_date, gold_daily_revenue.region, gold_daily_revenue.net_revenue, gold_daily_revenue.net_revenue_vs_region_average\nFROM databricks_interview.gold.gold_daily_revenue AS gold_daily_revenue\nWHERE gold_daily_revenue.net_revenue_vs_region_average >= 1.5 OR gold_daily_revenue.net_revenue_vs_region_average <= 0.5\nORDER BY gold_daily_revenue.net_revenue_vs_region_average DESC"]
+        "question": [
+          "How much revenue is at risk by tenure group?"
+        ],
+        "sql": [
+          "SELECT tenure_group, COUNT(*) AS undecided_members, SUM(annual_value_usd) AS annual_value_usd, SUM(value_at_risk_usd) AS value_at_risk_usd\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided\nGROUP BY tenure_group\nORDER BY value_at_risk_usd DESC"
+        ]
       },
       {
         "id": "b0000000000000000000000000000005",
-        "question": ["What is the average order value in each region?"],
-        "sql": ["SELECT gold_daily_revenue.region, ROUND(try_divide(SUM(gold_daily_revenue.net_revenue), SUM(gold_daily_revenue.order_count)), 2) AS average_order_value\nFROM databricks_interview.gold.gold_daily_revenue AS gold_daily_revenue\nGROUP BY gold_daily_revenue.region\nORDER BY average_order_value DESC"]
+        "question": [
+          "Who are the top 10 members we should call first, and what should we say?"
+        ],
+        "sql": [
+          "SELECT call_priority, member_name, annual_value_usd, ROUND(renewal_chance, 3) AS renewal_chance, value_at_risk_usd, main_concern, recommended_action, assigned_rep\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided\nORDER BY call_priority ASC\nLIMIT 10"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000006",
+        "question": [
+          "Why are first-year members not renewing?"
+        ],
+        "sql": [
+          "SELECT main_concern, COUNT(*) AS undecided_members, SUM(value_at_risk_usd) AS value_at_risk_usd\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided AND tenure_group = 'First year'\nGROUP BY main_concern\nORDER BY undecided_members DESC"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000007",
+        "question": [
+          "How does ticket use compare across member groups?"
+        ],
+        "sql": [
+          "SELECT tenure_group, SUM(tickets_scanned) AS tickets_scanned, SUM(tickets_held) AS tickets_held, ROUND(try_divide(SUM(tickets_scanned), SUM(tickets_held)), 4) AS ticket_use_rate\nFROM databricks_interview.gold.gold_game_day_attendance\nGROUP BY tenure_group\nORDER BY ticket_use_rate"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000008",
+        "question": [
+          "What is the renewal rate by tenure group?"
+        ],
+        "sql": [
+          "SELECT tenure_group, COUNT(*) AS members, COUNT_IF(is_officially_renewed) AS officially_renewed, ROUND(try_divide(COUNT_IF(is_officially_renewed), COUNT(*)), 4) AS renewal_rate\nFROM databricks_interview.gold.gold_member_renewal_outlook\nGROUP BY tenure_group\nORDER BY renewal_rate"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000009",
+        "question": [
+          "Why do sales, ticketing and finance report different renewal numbers?"
+        ],
+        "sql": [
+          "SELECT reported_by, definition, members_renewed, total_members, renewal_rate\nFROM databricks_interview.gold.gold_renewal_count_by_system\nORDER BY sort_order"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000010",
+        "question": [
+          "Are we ahead of or behind last year's pace?"
+        ],
+        "sql": [
+          "SELECT campaign, days_since_open, calendar_date, renewed_to_date, total_members, renewal_rate_to_date\nFROM databricks_interview.gold.gold_renewal_pace\nWHERE days_since_open = (SELECT MAX(days_since_open) FROM databricks_interview.gold.gold_renewal_pace WHERE campaign = 'This year (2027 renewals)')\nORDER BY campaign"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000011",
+        "question": [
+          "Why are first-year members with falling attendance not renewing?"
+        ],
+        "sql": [
+          "SELECT main_concern, COUNT(*) AS undecided_members, SUM(value_at_risk_usd) AS value_at_risk_usd\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided AND tenure_group = 'First year' AND attendance_trend = 'Falling'\nGROUP BY main_concern\nORDER BY undecided_members DESC"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000012",
+        "question": [
+          "What is our exposure if the undecided members do not come back?"
+        ],
+        "sql": [
+          "SELECT SUM(annual_value_usd) AS revenue_if_all_undecided_leave_usd, SUM(value_at_risk_usd) AS estimated_value_at_risk_usd, COUNT(*) AS undecided_members\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE is_undecided"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000013",
+        "question": [
+          "Which reps have the most undecided members who need a call?"
+        ],
+        "sql": [
+          "SELECT COALESCE(assigned_rep, 'No rep assigned') AS rep, COUNT_IF(stage = 'Needs a call or note') AS needs_a_call_or_note, COUNT_IF(stage = 'Said yes, not finished') AS said_yes_not_finished, SUM(CASE WHEN stage = 'Needs a call or note' THEN value_at_risk_usd END) AS value_at_risk_needs_a_call_or_note_usd, SUM(value_at_risk_usd) AS value_at_risk_all_undecided_usd\nFROM (SELECT *, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished' WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note' WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage FROM databricks_interview.gold.gold_member_renewal_outlook WHERE is_undecided) AS m\nGROUP BY 1\nORDER BY needs_a_call_or_note DESC"
+        ]
+      },
+      {
+        "id": "b0000000000000000000000000000014",
+        "question": [
+          "Which members said yes but have not finished?"
+        ],
+        "sql": [
+          "SELECT member_name, renewal_status, annual_value_usd, recommended_action, COALESCE(assigned_rep, 'No rep assigned') AS rep\nFROM databricks_interview.gold.gold_member_renewal_outlook\nWHERE renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order')\nORDER BY annual_value_usd DESC"
+        ]
       }
     ]
   },
@@ -65,18 +910,73 @@
     "questions": [
       {
         "id": "c0000000000000000000000000000001",
-        "question": ["What was total net revenue in the West region?"],
-        "answer": [{"format": "SQL", "content": ["SELECT SUM(net_revenue) AS net_revenue FROM databricks_interview.gold.gold_daily_revenue WHERE region = 'West'"]}]
+        "question": [
+          "What is the total 2027 value at risk?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT SUM(value_at_risk_usd) AS value_at_risk_usd FROM databricks_interview.gold.gold_member_renewal_outlook WHERE is_undecided"
+            ]
+          }
+        ]
       },
       {
         "id": "c0000000000000000000000000000002",
-        "question": ["How many valid orders did the North region have?"],
-        "answer": [{"format": "SQL", "content": ["SELECT SUM(order_count) AS order_count FROM databricks_interview.gold.gold_daily_revenue WHERE region = 'North'"]}]
+        "question": [
+          "How many members are officially renewed?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT COUNT_IF(is_officially_renewed) AS officially_renewed FROM databricks_interview.gold.gold_member_renewal_outlook"
+            ]
+          }
+        ]
       },
       {
         "id": "c0000000000000000000000000000003",
-        "question": ["Which region has the lowest average order value?"],
-        "answer": [{"format": "SQL", "content": ["SELECT region, ROUND(try_divide(SUM(net_revenue), SUM(order_count)), 2) AS average_order_value FROM databricks_interview.gold.gold_daily_revenue GROUP BY region ORDER BY average_order_value ASC LIMIT 1"]}]
+        "question": [
+          "Who is the number one member to call first?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT member_name FROM databricks_interview.gold.gold_member_renewal_outlook WHERE call_priority = 1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c0000000000000000000000000000004",
+        "question": [
+          "How many members does Sales (CRM) report as renewed?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT members_renewed FROM databricks_interview.gold.gold_renewal_count_by_system WHERE reported_by = 'Sales (CRM)'"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c0000000000000000000000000000005",
+        "question": [
+          "How many members had renewed by day 60 of last year's campaign?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT renewed_to_date FROM databricks_interview.gold.gold_renewal_pace WHERE campaign = 'Last year (2026 renewals)' AND days_since_open = 60"
+            ]
+          }
+        ]
       }
     ]
   }

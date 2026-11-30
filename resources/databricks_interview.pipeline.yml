@@ -14,5 +14,6 @@ resources:
       # Prototype setting: a broken update fails in seconds instead of retrying for minutes.
       configuration:
         landing_path: /Volumes/${var.catalog}/raw/landing
+        as_of_date: "2026-11-30"
         pipelines.numUpdateRetryAttempts: "0"
         pipelines.maxFlowRetryAttempts: "0"

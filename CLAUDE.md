@@ -12,9 +12,13 @@ Instructions for working in this repository.
 
 ## Project overview
 
-Not started. The business problem, sources and users are decided in Phase 0 of the playbook's build plan (section 4), when the scenario arrives. Fill in this section from the CLAUDE.md skeleton in playbook section 5.1 as the project is built.
+Synthetic prototype advising the **Seattle Mariners** (real company, invented data): which season-ticket members to contact first, what to say, and how much 2027 revenue is at risk. Story: "You grew the crowd. Now keep the fans you won": first-year members are 25% of members and 57% of the estimated revenue at risk. Prompt: `Launchpad_Candidate_Prompt.pdf` (never commit). Decisions, assumptions, limits and frozen numbers: `docs/project-status.md`.
 
-**Current state: a tested skeleton on dummy data.** One `orders` source (`data/orders.csv`, local only) flows through the landing volume to `bronze.bronze_orders`, `silver.silver_orders` and `gold.gold_daily_revenue` (each table's grain is in its pipeline comment). A Genie agent and a dashboard sit on the gold table. On the day, the skeleton's SQL, Genie configuration and dashboard are replaced with the scenario's.
+**Flow:** `ingest/generate_source_files.py` (seeded, run by the job `generate_source_files`) writes files per simulated system into `raw.landing` -> one SQL pipeline (9 bronze, 9 silver, 5 gold) -> dashboard, Genie agent and alert, with `gold.gold_member_renewal_outlook` as the headline table.
+
+- **Numbers are frozen (run of Nov 30, 2026, 10:15).** Don't rerun the pipeline or the generator without asking: it re-runs the AI note sorting and can change numbers.
+- "Renewed" means a 2027 order exists AND the first payment cleared. Undecided means not renewed and not declined.
+- Never claim findings about the real Mariners.
 
 ## Syncing with Databricks
 
@@ -22,11 +26,11 @@ Not started. The business problem, sources and users are decided in Phase 0 of t
 - Bundle `databricks_interview`, target `prod`, deployed to `/Workspace/Users/<user>/.bundle/databricks_interview/prod`. It creates the schemas `raw`, `bronze`, `silver`, `gold`, the volume `raw.landing` and the pipeline.
 - Pipeline: key `databricks_interview_pipeline`, id `da84d6bc-98f9-434d-85d0-0fd78a39ced6`. Run with `databricks bundle run databricks_interview_pipeline -t prod`.
 - SQL warehouse: `Serverless Starter Warehouse` (looked up by name in `databricks.yml`).
-- Dashboard: bundle key `regional_revenue`, "Regional Revenue", id `01f1e91160f511239e6ae604b05c73f7`, from `dashboards/regional_revenue.lvdash.json`. A one-page executive template: KPIs vs prior 7 days, daily trend, waterfall by region (version 3, not the skill's version 1), US state map (states assigned to regions by Census region, an assumption, not source data), scorecard, theme, and Ask Genie linked to the agent below. The headline text is static, so rewrite it whenever the data changes.
+- Dashboard: bundle key `season_ticket_renewals`, "Season Ticket Renewals", id `01f1ecd9b4551f3e934b742fd9aa1abf`, from `dashboards/season_ticket_renewals.lvdash.json`. The headline text is static, so rewrite it whenever the data changes. Ask Genie is linked to the agent below.
 - Visual reference: `dashboards/reference/` (generator and `visual_gallery.json`, one example of every visual on synthetic data). Not in the bundle and not synced. The live copy is the unpublished draft "Visual Gallery (reference, synthetic data)", id `01f1eba389ba1474bcfb95f7f943b475`, in `/Workspace/Users/<user>/databricks_interview_demo`. **Keep it: never delete, trash or overwrite the gallery, its pages or `dashboards/reference/`** (the user will point to its visuals during the real project). It is not part of the dummy-skeleton cleanup. To change it, read the live version first and edit that, so UI edits survive.
-- Alert: bundle key `regional_revenue_drop`, "Regional revenue drop over 20%", id `3915272616904734`, from `resources/databricks_interview.alert.yml`. For showing only: no subscribers, paused schedule, example threshold (-20%). It reads `gold_daily_revenue`, so replace it with the scenario's. How to get a state on it: playbook 2.10. **On interview day, remind the user of the alert → dashboard → Genie demo moment and put its line in the demo script** (playbook section 4, step 18).
+- Alert: bundle key `renewals_behind_last_year`, "Season ticket renewals behind last year", id `673450071098517`. Tested to `TRIGGERED` (-6.0 points; example threshold -5). No subscribers, paused schedule. How to get a state on it: playbook 2.10. **Remind the user of the dashboard -> Genie -> alert demo moment** (playbook section 4, step 18; the prompt asks to start with the dashboard and Genie).
 - **Lineage is a key demo moment: remind the user on interview day.** Show the lineage of the gold table behind the headline number (data as received → cleaned → shaped → dashboard, Genie and alert), in plain language. Name those assets in business terms, and have them read the same gold table where the scenario allows. Script and pre-demo check: playbook section 4, step 18.
-- Genie agent: "Regional Revenue", space id `01f1e9112d2d1e8db262657920132c4c`, in `/Workspace/Users/<user>/databricks_interview_demo`, from `genie/genie_agent.json` (outside the bundle; update with `databricks genie update-space`).
+- Genie agent: "Season Ticket Renewals", space id `01f1ecda14401902a4a2de431a27db8e`, in `/Workspace/Users/<user>/databricks_interview_demo`, from `genie/genie_agent.json` (outside the bundle; update with `databricks genie update-space`).
 - Commands for deploy, upload and run are in the README.
 
 ## Security and data
@@ -43,7 +47,7 @@ Not started. The business problem, sources and users are decided in Phase 0 of t
 - The user commits and pushes. Never commit or push. Suggest a commit at each milestone (silver works, gold works, before the demo), so there are points to roll back to.
 - Inside the project (its catalog, bundle, Genie agent and dashboard), deploy, run the pipeline and change tables, the Genie agent and the dashboard without asking, then report what was done.
 - Ask first before deleting anything (tables, schemas, volumes, files, the Genie agent, the dashboard, or a deploy that would delete or recreate a resource), before changing grants, and before touching anything outside the project.
-- **Pre-approved: removing the dummy skeleton** once the scenario's replacements exist. This covers only: `pipeline/transformations/*/{bronze_orders,silver_orders,gold_daily_revenue}.sql` and their tables, `data/orders.csv` and `/Volumes/databricks_interview/raw/landing/orders/`, the `regional_revenue` dashboard (its bundle resource and `.lvdash.json`), the `regional_revenue_drop` alert (id `3915272616904734`; its bundle resource), and the "Regional Revenue" Genie agent (`01f1e9112d2d1e8db262657920132c4c`). Report what was removed. Everything else still needs a question.
+- The dummy skeleton was removed on Nov 30, 2026. Deleting anything else still needs a question.
 - **Pre-approved: `databricks bundle deploy --force -t prod`** only right after `databricks bundle generate dashboard --resource <key> --force -t prod` pulled the UI version into the repo, so local and remote match. A deploy refuses without `--force` whenever a dashboard was edited in the UI since the last deploy, and that blocks the whole deploy, including pipeline changes. Never use `--force` in any other case without asking.
 - `databricks bundle generate dashboard --resource <key>` always writes to the resource's own `.lvdash.json` in the repo, even with `--dashboard-dir`. Don't use it just to look at the remote version.
 - Deploy from the local files; they don't need to be pushed first. Run `databricks bundle validate --strict -t prod` before every deploy.

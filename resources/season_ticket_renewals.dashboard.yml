@@ -1,0 +1,10 @@
+# AI/BI dashboard on the season-ticket gold tables. If it is edited in the UI, pull the change back with
+# `databricks bundle generate dashboard --resource season_ticket_renewals --force` before the next deploy.
+resources:
+  dashboards:
+    season_ticket_renewals:
+      display_name: Season Ticket Renewals
+      file_path: ../dashboards/season_ticket_renewals.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.gold.name}

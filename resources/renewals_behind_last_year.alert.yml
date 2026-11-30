@@ -1,0 +1,48 @@
+# Business alert: warns when officially renewed members fall behind last year's pace on the same campaign day.
+# Demo setup: no subscribers (sends nothing) and a paused schedule (static data). To go live, add
+# `notification.subscriptions` and set `pause_status: UNPAUSED`.
+resources:
+  alerts:
+    renewals_behind_last_year:
+      display_name: Season ticket renewals behind last year
+      warehouse_id: ${var.warehouse_id}
+      # This year's rate and the money at risk come from the headline table; last year's rate is for the same day.
+      query_text: |-
+        WITH this_year AS (
+          SELECT COUNT_IF(is_officially_renewed) / COUNT(*) AS rate, SUM(value_at_risk_usd) AS value_at_risk_usd, COUNT_IF(is_undecided) AS undecided_members
+          FROM ${var.catalog}.gold.gold_member_renewal_outlook
+        ),
+        last_year AS (
+          SELECT renewal_rate_to_date AS rate
+          FROM ${var.catalog}.gold.gold_renewal_pace
+          WHERE campaign LIKE 'Last year%'
+            AND days_since_open = (SELECT MAX(days_since_open) FROM ${var.catalog}.gold.gold_renewal_pace WHERE campaign LIKE 'This year%')
+        )
+        SELECT
+          ROUND(100 * (t.rate - l.rate), 1) AS points_vs_last_year,
+          ROUND(100 * t.rate, 1) AS renewed_pct_this_year,
+          ROUND(100 * l.rate, 1) AS renewed_pct_last_year_same_day,
+          t.undecided_members,
+          ROUND(t.value_at_risk_usd) AS value_at_risk_usd
+        FROM this_year AS t CROSS JOIN last_year AS l
+      evaluation:
+        source:
+          name: points_vs_last_year
+          display: points_vs_last_year
+        comparison_operator: LESS_THAN
+        # -5 points is an example. The business sets the real threshold.
+        threshold:
+          value:
+            double_value: -5
+        empty_result_state: ERROR
+        notification:
+          notify_on_ok: true
+      custom_summary: "{{ALERT_STATUS}}: season ticket renewals are more than 5 points behind last year"
+      custom_description: |-
+        Gap to last year on the same day: {{QUERY_RESULT_VALUE}} points (threshold {{ALERT_THRESHOLD}}).
+        {{QUERY_RESULT_TABLE}}
+        Next step: open the Season Ticket Renewals dashboard, then ask Genie who to call first.
+      schedule:
+        pause_status: PAUSED
+        quartz_cron_schedule: "0 0 8 * * ?"
+        timezone_id: America/Los_Angeles
