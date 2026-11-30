@@ -148,11 +148,37 @@ Building it means writing its briefing; testing it means asking it questions as 
 One dashboard with the one or two charts that support the decision, on the gold tables. It's often a stronger demo than Genie alone: open the dashboard to show the answer, then switch to Genie for the follow-up questions.
 
 - **A bundle resource,** so Claude Code writes and deploys it: `dashboards/<name>.lvdash.json` (datasets with `queryLines`, a canvas page, widgets with `queries` and `spec`) and `resources/<project>.dashboard.yml` with `warehouse_id` and `dataset_catalog: ${var.catalog}`, so the dataset SQL uses `gold.<table>` without a catalog name.
-- **Widget specs:** counters use `spec.version: 2`; bar and line charts use `spec.version: 3` with `encodings.x`, `y` and optional `color`, each with a `scale.type` (`categorical`, `quantitative`, `temporal`). Field names in `encodings` must match the `fields[].name` in the widget's query.
+- **Widget specs:** follow the `databricks-aibi-dashboards` skill for the exact JSON. A wrong `spec.version` breaks the widget, and field names in `encodings` must match the `fields[].name` in the widget's query. Test every query on the warehouse before deploying.
+- **Dataset names:** bare table names in `queryLines`; `dataset_catalog` and `dataset_schema` in the resource file resolve them.
 - **Editing in the UI is encouraged** (layout, chart types, colours, filters): Claude Code drafts from code, the user refines visually. Keep the repo in step:
   - While editing, run `databricks bundle generate dashboard --resource <key> --watch --force -t prod` in the background. It rewrites the `.lvdash.json` file on every save in the UI.
   - Without the watch, run the same command without `--watch` before the next deploy, or the deploy overwrites the UI edits.
   - Stop the watch before changing the `.lvdash.json` from code, or the next UI save overwrites the code change.
+
+**Choosing the visual.** Start from the question, not the chart. Examples to copy are in `dashboards/reference/`.
+
+| The executive asks | Use |
+|---|---|
+| How are we doing? | Counters with a prior-period comparison or sparkline |
+| Is it getting better? | Line or bars over time, with a target line or event marker |
+| What's next? | `forecast-line` with `AI_FORECAST` |
+| What changed, and why? | Waterfall; funnel for conversion; sankey for flows |
+| Who is ahead or behind? | Ranked horizontal bar; table with red/green rules |
+| Where? | Choropleth (states, countries) or point map |
+| How does it vary? | Histogram, box plot, heatmap |
+| By when? | Gantt |
+
+**Executive page pattern** (the skeleton's dashboard follows it): headline finding and filter, then 3 or 4 counters, then one large trend beside one "why" chart, then one short scorecard. Each row fills the 12-column grid.
+
+**Rules**
+- **The headline states the finding,** with its scope and dates. It is static text, so check it against the data before the demo. Chart titles stay descriptive, because filters can make a finding in a title wrong.
+- **Set `uiSettings.theme` and number formats.** The template matches the deck (navy, oat, lava, DM Sans). Its palette passed a color-blind check in light mode and not in dark mode, so present in light mode.
+- **Red and green always come with a word or arrow,** never color alone.
+- **Link our Genie agent** with `uiSettings.genieSpace`, so Ask Genie does not use an auto-generated one.
+- **Use sparingly:** pies, dual axes and Vega-Lite custom visuals (Public Preview). Built-in gauge, treemap, sunburst and word cloud don't exist.
+- **Few categories:** about 3 to 8 colors per chart; more go in a table.
+
+**What has been tested** (2026-11-28, Free Edition): `AI_FORECAST` (about 17 seconds in one test), geospatial SQL and `ai_query` ran, and every widget query in the gallery and in the skeleton's dashboard ran. **Where the skill is wrong:** waterfall needs `version: 3` with `spec.data.queryName` (seen rendering in the gallery, also with a currency format and a description); the skill's version 1 fails on screen with "Invalid widget definition" even though its query runs and the server accepts it. Funnel also needs version 3 with `spec.data`, and its size comes from `x`: put the value on `x` and the step on `y` (the skill's layout, step on `x`, draws one solid block). Give the steps a custom order, because the default looks alphabetical (custom order not yet seen rendering). Box plot is version 3 with five aggregated fields (min, q1, median, q3, max) bound to `y.whiskerStart`, `boxStart`, `boxMid`, `boxEnd`, `whiskerEnd`, plus `spec.data` (the user's working UI version). The skill's raw-row version 1 fails. Waterfall options the UI saves: `spec.total.hide` and `encodings.label.show` (both off in the gallery; turning them on from code is untested). An aggregate reference line is an annotation with `encodings.type: "aggregate"` and `y.total.fn`. The UI saves combo as version 2 with `y.layers`, not the skill's version 1. A deploy succeeding does not prove a widget renders: look at each one, and for a failure try version 3 plus `spec.data`, or build it in the UI and pull it back. **Not yet confirmed:** how the widgets render on screen, including the Ask Genie button. Not tested: Dashboard Insights (Beta, admin must turn it on) and Genie Code authoring. Update this paragraph after the visual check.
 
 ### 2.6 Working with Claude Code
 
@@ -173,15 +199,15 @@ Four places, nothing generated:
 
 ### 2.8 Databricks agent skills (`databricks aitools`)
 
-Databricks publishes instruction files ("skills") for coding agents, installed with the Databricks CLI. Install **the same eight skills at one pinned version, in project scope**, and **let the skills win by default**: CLAUDE.md lists a few exceptions that only the user can lift.
+Databricks publishes instruction files ("skills") for coding agents, installed with the Databricks CLI. Install **the same nine skills at one pinned version, in project scope**, and **let the skills win by default**: CLAUDE.md lists a few exceptions that only the user can lift.
 
-**Why these eight.** They cover CLI basics, pipelines, bundles, serverless compute, jobs, Unity Catalog, metric views and Genie. Each skill's description is always in context, so unused skills cost tokens and add noise.
+**Why these nine.** They cover CLI basics, pipelines, bundles, serverless compute, jobs, Unity Catalog, metric views, Genie and dashboards. Each skill's description is always in context, so unused skills cost tokens and add noise.
 
 **Install** (from the repo root, once per clone):
 
 ```bash
 databricks aitools install --agents claude-code --scope project --skills-only \
-  --skills databricks-core,databricks-pipelines,databricks-dabs,databricks-serverless,databricks-jobs,databricks-unity-catalog,databricks-metric-views,databricks-genie-agents
+  --skills databricks-core,databricks-pipelines,databricks-dabs,databricks-serverless,databricks-jobs,databricks-unity-catalog,databricks-metric-views,databricks-genie-agents,databricks-aibi-dashboards
 ```
 
 - The files go to `.databricks/aitools/skills/` (already ignored through `.databricks/`), with links in `.claude/skills/`. `.gitignore` has `.claude/skills/databricks-*`, so they are never committed: the license allows use only with Databricks, and redistribution has to carry it. The README records the install command instead.
@@ -201,13 +227,14 @@ databricks aitools install --agents claude-code --scope project --skills-only \
 
 Databricks' agent skills are installed per project with `databricks aitools` (project scope, skills version **0.2.47**). The files are in `.databricks/aitools/skills/`, with links in `.claude/skills/`, and are not committed. Install and update steps are in `docs/databricks-project-playbook.md` section 2.8.
 
-Installed skills: `databricks-core`, `databricks-pipelines`, `databricks-dabs`, `databricks-serverless`, `databricks-jobs`, `databricks-unity-catalog`, `databricks-metric-views`, `databricks-genie-agents`.
+Installed skills: `databricks-core`, `databricks-pipelines`, `databricks-dabs`, `databricks-serverless`, `databricks-jobs`, `databricks-unity-catalog`, `databricks-metric-views`, `databricks-genie-agents`, `databricks-aibi-dashboards`.
 
 **The skills win by default.** Follow a skill's guidance even where it differs from older habits or examples in this repo, except for the exceptions below, which only the user can lift. If the user says not to follow a skill in a specific case, do what the user says.
 
 Exceptions (CLAUDE.md wins):
 - **Ask before deleting or reaching outside the project:** inside the project, deploy and run, then report, as the serverless skill does. Whatever a skill says, ask before deleting anything, changing grants, or touching anything outside the project (see the working rules).
 - **Genie:** the agent is built outside the bundle, in the UI or with the skill's `create-space` / `update-space` from `genie/genie_agent.json`. Keep that file current: copy UI changes back into it. Never run `trash-space` without asking. Databricks now calls Genie spaces "Genie Agents".
+- **Dashboards:** the dashboard is a bundle resource. Change `dashboards/<name>.lvdash.json` and deploy with `databricks bundle deploy`. Don't run the skill's `lakeview create`, `update` or `publish` on it, and never run `lakeview trash` without asking. Dataset SQL uses bare table names, resolved by `dataset_catalog` and `dataset_schema` in the resource file.
 - **One instruction file and our layout:** CLAUDE.md is the only agent instructions file. Never run `databricks bundle init`, and never create `AGENTS.md`. Keep this folder layout (`pipeline/transformations/<layer>/`, `resources/`, `genie/`, `dashboards/`, `docs/`, plus `ingest/` only if a source is an API).
 - **Profile:** use the default CLI profile (the one `databricks auth profiles` marks as Default). Don't ask the user to pick one.
 - **Job tags and compute mode:** don't add `aidevkit_project` tags (or any other tags), and don't add or change `performance_target` without asking.
@@ -232,6 +259,17 @@ These go in CLAUDE.md verbatim (adjust only if the user's preferences change). T
 - Never edit deployed code in the workspace UI: change the repo, then redeploy. Scratch notebooks for exploring the data or trying Genie Code are fine; anything worth keeping moves into the repo. The Genie agent and the dashboard may be changed in the UI; copy Genie changes back into `genie/genie_agent.json`, and pull dashboard changes back with `databricks bundle generate dashboard --resource <key> --force` before the next deploy.
 - Coding subagents run on Sonnet.
 ```
+
+### 2.10 The alert
+
+One SQL alert on a gold metric, to show the executive that Databricks can tell them when something needs attention: the alert says something is wrong, the dashboard shows where, Genie explains why. Optional, after the dashboard and Genie. Template: `resources/databricks_interview.alert.yml`.
+
+- **Pick one business metric the executive would act on** (missed or beaten quota, a sharp drop, late deliveries), not pipeline health. The threshold comes from the business; until then it is an example, and say so.
+- **The query returns the checked value in the first row** (worst first), with the other rows as context. Use the dashboard's windows, and anchor them on the latest date in the data, not today.
+- **Demo setup:** no subscribers, so it sends nothing, and a paused schedule, because the data doesn't change. To go live, add `notification.subscriptions` and unpause.
+- **Get a real state on the alert:** set `pause_status: UNPAUSED` and `quartz_cron_schedule: "0 0/2 * * * ?"`, deploy, wait for the evaluation, then restore `PAUSED` and the daily schedule and deploy again. The state stays. Do this after the final gold refresh. A job's `alert_task` returns the state in the run output but does not update the alert.
+
+Tested 2026-11-29 on Free Edition: bundle deploy, scheduled evaluation to `TRIGGERED`, and the state staying after re-pausing. **Not tested:** how the alert page looks, the custom message template, and any notification delivery. Free Edition's limitations page doesn't mention alerts or email.
 
 ---
 
@@ -283,6 +321,7 @@ These go in CLAUDE.md verbatim (adjust only if the user's preferences change). T
 **Phase 4: Genie agent and dashboard**
 13. Build the Genie agent (2.4): tables, instructions, example SQL, sample questions and benchmarks. Ask it test questions and fix the misses. The skeleton's `genie/genie_agent.json` is the template.
 14. Build the dashboard (2.5) with the charts for the decision. The skeleton's `dashboards/regional_revenue.lvdash.json` is the template.
+    - **Optional, if a metric has a natural threshold:** add one alert (2.10).
 
 **Phase 5: deck and demo script**
 
@@ -295,15 +334,33 @@ The fixed parts are the theme, the layouts and the find-and-replace way of filli
 
 The deck is a **Google Slides deck from the start**. Don't draft it as a claude.ai artifact or a .pptx and convert it later. Claude Code builds and edits it in place through the Google Slides connector, so the link stays the same from first draft to the demo.
 
-15. **Copy the template.** The template is the Google Slides deck `Databricks Interview Deck Template` in the user's Drive. Its 11 slides are: cover, decision, short answer, evidence screenshot (spare), data, what I built, live demo, real and assumed, next steps, appendix divider and AI backup. It uses a Databricks-style theme set on the master: Navy `#1B3139`, Oat `#F9F7F4` and `#EEEDE9`, Lava `#FF3621` as the accent, and DM Sans. Text sits in the layouts' own title and body boxes, so the theme styles it. Every slide has speaker notes. Copy the template with Drive `copy_file` and give the copy the scenario's name; never edit the template itself. If the copy fails, ask the user to make the copy and paste its link.
+15. **Copy the template.** The template is the Google Slides deck `Databricks Interview Deck Template` in the user's Drive. Its 11 slides are: cover, decision, short answer, evidence screenshot (spare), data, what I built, live demo, real and assumed, next steps, appendix divider and AI backup. It uses a Databricks-style theme set on the master: Navy `#1B3139`, Oat `#F9F7F4` and `#EEEDE9`, Lava `#FF3621` as the accent, and DM Sans. Text sits in the layouts' own title and body boxes, so the theme styles it. Every slide has bulleted speaker notes (format in step 16). Copy the template with Drive `copy_file` and give the copy the scenario's name; never edit the template itself. If the copy fails, ask the user to make the copy and paste its link.
 16. **Fill it with find-and-replace.** Before the first edit, load the `google-workspace` skill and read its `references/slides.md`. Every placeholder is unique bracketed text, such as `[Your recommendation, in one sentence]`. Read the deck's text with Drive `read_file_content`, which takes a few KB. Then fill everything in **one `update_presentation` call made only of `replaceAllText` requests**. That call needs no object IDs, no revision guard and no styling, because the replacement keeps the box's style. Repeated placeholders such as `[Company]` change everywhere at once. Take the content from `docs/project-status.md` and the gold tables. Never invent a figure: anything not yet known stays a `[placeholder]` and is listed for the user.
+    - **Speaker notes (the user's rule):** real bullets, short (about 3 to 5 per slide, a few words each), listing only the key points to cover. Cues, not a script: no sentences to say, no coaching, no build instructions. Make them specific to the scenario where that helps (the number, the source, the assumption). Rewrite them in a guarded batch: on the slide's `speakerNotesObjectId`, `deleteText` ALL, `insertText` with one line per point, then `createParagraphBullets`.
+    - **Building notes that used to be in the template's notes:** write the cover title last. Delete the evidence slide if the live demo covers it. Fill the AI slide from the decision log in `docs/project-status.md`. Starting timings in minutes: cover 1, decision 2, short answer 1, data 2, what I built 2, demo 8, real and assumed 1, next steps 1.
     - **Removing a slide:** delete a spare slide you don't need with `deleteObject`, but only after the user agrees.
     - **Adding a slide:** use `duplicateObject` on a slide of the same type, then fill the copy.
     - **Pictures:** screenshots go in by hand (the user pastes them over the grey frame), because `createImage` needs a public URL.
     - **Rows and slide numbers:** add table rows with `insertTableRows`. Slide numbers are the user's one click: Insert → Slide numbers.
     - **Layout changes:** only these need guarded batches (`requiredRevisionId` from a fresh read). When moving or resizing a box, keep in mind that Slides stores most elements at a 3,000,000 EMU base size with a scale. An `ABSOLUTE` transform therefore needs `scaleX` and `scaleY` set to the target size divided by 3,000,000; setting them to 1 shrinks the box.
 17. **Check it.** Skip this after a text-only fill whose texts are about the same length as the placeholders. Otherwise, export the deck to PDF with Drive `download_file_content`. Poppler isn't installed locally, so render the pages with a small Swift PDFKit script into a two-column contact sheet: one image per six slides costs fewer tokens than one per page. Look for overflow, overlap and clipped text, then fix and check again.
-18. **Write the demo script** in the speaker notes of the live-demo slide: the questions in order, which tab answers each, and the Genie fallback if an answer misses.
+18. **Write the demo script** as short bullet cues in the speaker notes of the live-demo slide: the questions in order, which tab answers each, and the Genie fallback if an answer misses. The "say" lines below are for rehearsing and never go into the notes word for word; each moment gets one cue bullet. **If there is an alert, include this moment (the user wants it kept), adapted to the scenario:** show the alert's triggered state and say, "If you want, Databricks can tell you the moment this happens, by email, Slack or Teams. The dashboard shows where, and Genie helps explain why." Then go to the dashboard, then Genie. If asked: delivery is supported by Databricks but was not set up or tested here, and alerts are checked on a schedule, so "the moment" means at the next check.
+    - **Default demo order** (agreed with the user 2026-11-29; adapt it to the scenario, and check the day's email for a time split). Lead with the decision, and use the build as proof:
+      1. **Deck:** the decision, the focus and why, the short answer.
+      2. **Alert** (if there is one): the moment above.
+      3. **Dashboard:** where it is happening, for that one question.
+      4. **Genie:** one live follow-up that helps explain why.
+      5. **"Why trust this number?"** (one to two minutes): the **lineage moment** below. The SQL behind Genie's answer and the pipeline diagram are for follow-up questions.
+      6. **Deck:** what is real and what is assumed, then next steps.
+      7. **If asked:** pipeline code, Git folder, more of the catalog.
+    - **The lineage moment (the user wants it emphasized).** Use the lineage of **the gold table behind the headline number**, and only that table's, not silver's or bronze's.
+      - **Main view:** Catalog → gold table → Lineage tab → lineage graph, expanded back to the landing volume before the demo. **Seen on screen 2026-11-29:** it runs left to right, and everything that reads the table is one "Assets that read data" box. Click that box to list the alert, dashboard and Genie agent by name in the side panel. Check the time range covers the latest run. **Not yet seen:** the left half expanded to silver, bronze and the volume (only an incoming arrow was in view). Fallback: the Lineage list, which shows the pipeline and silver upstream, and the dashboard, Genie agent and alert downstream.
+      - **Say, adapted to the scenario:** "You may ask where this number comes from. On the left is the data as you gave it to us, then cleaned and checked, then shaped for your question. On the right is everything that uses it: the dashboard, Genie and the alert all read this one table. If a number looks wrong, we can trace it back, and before we change anything, we can see what it affects."
+      - **Tie it to the decision:** trust (where the number came from) and impact (what a change affects). Don't name layers or features unless asked.
+      - **Don't overclaim:** lineage shows which tables feed what. It does not prove the numbers are right (the silver checks and the pipeline's expectations speak to that), trace a single row, or guarantee that Genie's answer equals the dashboard's.
+      - **Build for it:** business-readable names for the gold table, dashboard, Genie agent and alert; all of them reading the same gold table where the scenario allows. If there are several gold tables, choose the one behind the headline number.
+      - **Before the demo:** after the final pipeline run, open the dashboard, ask Genie a question and get a state on the alert, so all three have activity on the new table; then check that they appear (allow time, the delay is untested). Keep the tab open and take a screenshot as the fallback, also for the deck.
+    - **Lineage facts** (2026-11-29, Free Edition; the user checked the gold table's Lineage tab on screen, and the rest is from the API and system tables). **On screen,** the tab lists the silver table and the pipeline upstream, and the dashboard, the alert and the **Genie agent** downstream. The API and system tables did not list Genie, so trust the screen. **By API only:** landing volume → bronze → silver → gold; the on-screen list shows direct links, so earlier steps mean opening the silver and bronze tables or the graph. Column lineage by API returned nothing for three gold columns, so don't plan a column-level demo. To show where one Genie *answer* came from, use its SQL; lineage only shows that the agent reads the table. **Clutter to expect:** the Git folder's own copy of the dashboard (`regional_revenue`), and a "masked genie space" whose origin is unknown. Open the dashboard from the bundle's copy, never the Git folder's, and look at the tab before the demo.
 
 Update CLAUDE.md and `docs/project-status.md` as you go.
 
@@ -366,4 +423,4 @@ What the prototype leaves out, and what a production version would add. This is 
 - **Governed documentation:** one doc file per table generating the table comments, Unity Catalog wikis and business-term Pages, with a check that fails when they drift.
 - **Governance:** grants per audience, and metric views for the business definitions so every tool uses the same numbers.
 - **Models** where the decision needs a prediction, run as a separate job with an evaluation table that tracks accuracy over time.
-- **Monitoring:** pipeline expectations as alerts, and a regular Genie benchmark run to catch answer quality drifting.
+- **Alerts and monitoring:** business alerts with real recipients and agreed thresholds (2.10 shows one), pipeline expectations as alerts, and a regular Genie benchmark run to catch answer quality drifting.

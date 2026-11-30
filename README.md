@@ -27,7 +27,7 @@ databricks auth login --host https://<workspace-host>
 
 ```
 databricks aitools install --agents claude-code --scope project --skills-only \
-  --skills databricks-core,databricks-pipelines,databricks-dabs,databricks-serverless,databricks-jobs,databricks-unity-catalog,databricks-metric-views,databricks-genie-agents
+  --skills databricks-core,databricks-pipelines,databricks-dabs,databricks-serverless,databricks-jobs,databricks-unity-catalog,databricks-metric-views,databricks-genie-agents,databricks-aibi-dashboards
 ```
 
 The version, the update steps and how the skills relate to CLAUDE.md are in `docs/databricks-project-playbook.md` section 2.8.
@@ -43,7 +43,7 @@ databricks experimental aitools tools query --warehouse <warehouse-id> \
 
 ```
 databricks bundle validate --strict -t prod
-databricks bundle deploy -t prod                       # schemas, landing volume, pipeline
+databricks bundle deploy -t prod                       # schemas, landing volume, pipeline, dashboard, alert
 databricks fs mkdir dbfs:/Volumes/databricks_interview/raw/landing/<source>
 databricks fs cp <file> dbfs:/Volumes/databricks_interview/raw/landing/<source>/
 databricks bundle run databricks_interview_pipeline -t prod

@@ -7,3 +7,4 @@ resources:
       file_path: ../dashboards/regional_revenue.lvdash.json
       warehouse_id: ${var.warehouse_id}
       dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.gold.name}

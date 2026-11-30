@@ -1,0 +1,2684 @@
+{
+  "datasets": [
+    {
+      "name": "sales",
+      "displayName": "sales",
+      "queryLines": [
+        "SELECT w.week, r.region, c.channel,\n  ROUND((r.base * c.share) * (1 + 0.006 * w.n) * (1 + 0.10 * SIN(w.n / 5.0)) * (0.9 + pmod(hash(w.n, r.region, c.channel), 100) / 500.0), 0) AS revenue,\n  ROUND((r.base * c.share) * (1 + 0.004 * w.n) * 0.62, 0) AS cost,\n  ROUND((r.base * c.share) * (1 + 0.005 * w.n), 0) AS target,\n  CAST(20 + pmod(hash(w.n, c.channel, r.region, 1), 60) AS INT) AS orders\nFROM (SELECT posexplode(sequence(DATE'2025-11-03', DATE'2026-11-16', INTERVAL 7 DAYS)) AS (n, week)) w\nCROSS JOIN (VALUES ('East', 42000), ('North', 36000), ('South', 30000), ('West', 47000)) AS r(region, base)\nCROSS JOIN (VALUES ('Online', 0.5), ('Retail', 0.3), ('Partner', 0.2)) AS c(channel, share)"
+      ]
+    },
+    {
+      "name": "kpi",
+      "displayName": "kpi",
+      "queryLines": [
+        "WITH s AS (SELECT w.week, r.region, c.channel,\n  ROUND((r.base * c.share) * (1 + 0.006 * w.n) * (1 + 0.10 * SIN(w.n / 5.0)) * (0.9 + pmod(hash(w.n, r.region, c.channel), 100) / 500.0), 0) AS revenue,\n  ROUND((r.base * c.share) * (1 + 0.004 * w.n) * 0.62, 0) AS cost,\n  ROUND((r.base * c.share) * (1 + 0.005 * w.n), 0) AS target,\n  CAST(20 + pmod(hash(w.n, c.channel, r.region, 1), 60) AS INT) AS orders\nFROM (SELECT posexplode(sequence(DATE'2025-11-03', DATE'2026-11-16', INTERVAL 7 DAYS)) AS (n, week)) w\nCROSS JOIN (VALUES ('East', 42000), ('North', 36000), ('South', 30000), ('West', 47000)) AS r(region, base)\nCROSS JOIN (VALUES ('Online', 0.5), ('Retail', 0.3), ('Partner', 0.2)) AS c(channel, share)), w AS (SELECT week, SUM(revenue) AS revenue, SUM(revenue - cost) / SUM(revenue) AS margin FROM s GROUP BY week)\nSELECT week, revenue, margin,\n  SUM(CASE WHEN week > DATE'2026-10-19' THEN revenue END) OVER () AS revenue_last_4w,\n  SUM(CASE WHEN week > DATE'2026-09-21' AND week <= DATE'2026-10-19' THEN revenue END) OVER () AS revenue_prior_4w\nFROM w"
+      ]
+    },
+    {
+      "name": "forecast",
+      "displayName": "forecast",
+      "queryLines": [
+        "WITH s AS (SELECT w.week, r.region, c.channel,\n  ROUND((r.base * c.share) * (1 + 0.006 * w.n) * (1 + 0.10 * SIN(w.n / 5.0)) * (0.9 + pmod(hash(w.n, r.region, c.channel), 100) / 500.0), 0) AS revenue,\n  ROUND((r.base * c.share) * (1 + 0.004 * w.n) * 0.62, 0) AS cost,\n  ROUND((r.base * c.share) * (1 + 0.005 * w.n), 0) AS target,\n  CAST(20 + pmod(hash(w.n, c.channel, r.region, 1), 60) AS INT) AS orders\nFROM (SELECT posexplode(sequence(DATE'2025-11-03', DATE'2026-11-16', INTERVAL 7 DAYS)) AS (n, week)) w\nCROSS JOIN (VALUES ('East', 42000), ('North', 36000), ('South', 30000), ('West', 47000)) AS r(region, base)\nCROSS JOIN (VALUES ('Online', 0.5), ('Retail', 0.3), ('Partner', 0.2)) AS c(channel, share)), a AS (SELECT CAST(week AS TIMESTAMP) AS week, CAST(SUM(revenue) AS DOUBLE) AS revenue FROM s GROUP BY week),\nf AS (SELECT * FROM AI_FORECAST(TABLE(a), horizon => '2027-02-15', time_col => 'week', value_col => 'revenue'))\nSELECT week, revenue, CAST(NULL AS DOUBLE) AS fc, CAST(NULL AS DOUBLE) AS hi, CAST(NULL AS DOUBLE) AS lo FROM a WHERE week < '2026-11-16'\nUNION ALL SELECT week, revenue, revenue, revenue, revenue FROM a WHERE week = '2026-11-16'\nUNION ALL SELECT week, CAST(NULL AS DOUBLE), revenue_forecast, revenue_upper, revenue_lower FROM f"
+      ]
+    },
+    {
+      "name": "bridge",
+      "displayName": "bridge",
+      "queryLines": [
+        "SELECT * FROM VALUES (1, 'Prior revenue', 1200), (2, 'New customers', 340), (3, 'Price', 120), (4, 'Churn', -260), (5, 'Discounts', -90) AS t(step_order, step, amount) ORDER BY step_order"
+      ]
+    },
+    {
+      "name": "funnel",
+      "displayName": "funnel",
+      "queryLines": [
+        "SELECT * FROM VALUES (1, 'Visited', 12000), (2, 'Signed up', 5400), (3, 'Trial', 2600), (4, 'Purchased', 1150) AS t(stage_order, stage, customers) ORDER BY stage_order"
+      ]
+    },
+    {
+      "name": "flow",
+      "displayName": "flow",
+      "queryLines": [
+        "SELECT * FROM VALUES ('Web','Online','Kept',540),('Web','Online','Returned',90),('Web','Retail','Kept',160),('Referral','Online','Kept',210),('Referral','Partner','Kept',130),('Referral','Partner','Returned',45),('Event','Retail','Kept',120),('Event','Retail','Returned',30) AS t(source, channel, outcome, orders)"
+      ]
+    },
+    {
+      "name": "states",
+      "displayName": "states",
+      "queryLines": [
+        "SELECT * FROM VALUES ('California',920),('Texas',760),('New York',680),('Florida',590),('Illinois',410),('Washington',380),('Georgia',330),('Colorado',290),('Ohio',270),('Arizona',250) AS t(state, revenue)"
+      ]
+    },
+    {
+      "name": "cities",
+      "displayName": "cities",
+      "queryLines": [
+        "SELECT * FROM VALUES ('New York',40.71,-74.01,680,'East'),('Los Angeles',34.05,-118.24,540,'West'),('Chicago',41.88,-87.63,410,'North'),('Houston',29.76,-95.37,390,'South'),('Seattle',47.61,-122.33,380,'West'),('Miami',25.76,-80.19,300,'South'),('Boston',42.36,-71.06,260,'East'),('Denver',39.74,-104.99,220,'West') AS t(city, latitude, longitude, revenue, region)"
+      ]
+    },
+    {
+      "name": "routes",
+      "displayName": "routes",
+      "queryLines": [
+        "SELECT * FROM VALUES ('Route A',1,47.61,-122.33),('Route A',2,39.74,-104.99),('Route A',3,41.88,-87.63),('Route B',1,29.76,-95.37),('Route B',2,33.75,-84.39),('Route B',3,40.71,-74.01) AS t(route, stop, latitude, longitude)"
+      ]
+    },
+    {
+      "name": "tasks",
+      "displayName": "tasks",
+      "queryLines": [
+        "SELECT task, subtask, CAST(s AS DATE) AS start_at, CAST(e AS DATE) AS end_at, status FROM VALUES ('Rollout','Pilot','2026-12-01','2026-12-19','On track'),('Rollout','Region launch','2026-12-15','2027-01-30','On track'),('Data','Automate feeds','2026-12-08','2027-01-09','At risk'),('Data','Monitoring','2027-01-05','2027-02-06','Planned') AS t(task, subtask, s, e, status)"
+      ]
+    },
+    {
+      "name": "cohort",
+      "displayName": "cohort",
+      "queryLines": [
+        "SELECT cohort, CAST(m AS INT) AS month_number, ROUND(POW(0.86, m) - pmod(hash(cohort), 10) / 200.0 * m / 5, 3) AS retention\nFROM (SELECT explode(array('2026-06','2026-07','2026-08','2026-09')) AS cohort) CROSS JOIN (SELECT explode(sequence(0, 5)) AS m)"
+      ]
+    },
+    {
+      "name": "scorecard",
+      "displayName": "scorecard",
+      "queryLines": [
+        "WITH s AS (SELECT w.week, r.region, c.channel,\n  ROUND((r.base * c.share) * (1 + 0.006 * w.n) * (1 + 0.10 * SIN(w.n / 5.0)) * (0.9 + pmod(hash(w.n, r.region, c.channel), 100) / 500.0), 0) AS revenue,\n  ROUND((r.base * c.share) * (1 + 0.004 * w.n) * 0.62, 0) AS cost,\n  ROUND((r.base * c.share) * (1 + 0.005 * w.n), 0) AS target,\n  CAST(20 + pmod(hash(w.n, c.channel, r.region, 1), 60) AS INT) AS orders\nFROM (SELECT posexplode(sequence(DATE'2025-11-03', DATE'2026-11-16', INTERVAL 7 DAYS)) AS (n, week)) w\nCROSS JOIN (VALUES ('East', 42000), ('North', 36000), ('South', 30000), ('West', 47000)) AS r(region, base)\nCROSS JOIN (VALUES ('Online', 0.5), ('Retail', 0.3), ('Partner', 0.2)) AS c(channel, share)) SELECT region, SUM(revenue) AS revenue, SUM(target) AS target, SUM(revenue) / SUM(target) AS attainment, SUM(revenue - cost) / SUM(revenue) AS margin, SUM(orders) AS orders FROM s GROUP BY region ORDER BY revenue DESC"
+      ]
+    },
+    {
+      "name": "gauge",
+      "displayName": "gauge",
+      "queryLines": [
+        "WITH s AS (SELECT w.week, r.region, c.channel,\n  ROUND((r.base * c.share) * (1 + 0.006 * w.n) * (1 + 0.10 * SIN(w.n / 5.0)) * (0.9 + pmod(hash(w.n, r.region, c.channel), 100) / 500.0), 0) AS revenue,\n  ROUND((r.base * c.share) * (1 + 0.004 * w.n) * 0.62, 0) AS cost,\n  ROUND((r.base * c.share) * (1 + 0.005 * w.n), 0) AS target,\n  CAST(20 + pmod(hash(w.n, c.channel, r.region, 1), 60) AS INT) AS orders\nFROM (SELECT posexplode(sequence(DATE'2025-11-03', DATE'2026-11-16', INTERVAL 7 DAYS)) AS (n, week)) w\nCROSS JOIN (VALUES ('East', 42000), ('North', 36000), ('South', 30000), ('West', 47000)) AS r(region, base)\nCROSS JOIN (VALUES ('Online', 0.5), ('Retail', 0.3), ('Partner', 0.2)) AS c(channel, share)) SELECT SUM(revenue) / SUM(target) AS attainment FROM s WHERE week > DATE'2026-10-19'"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "kpis_trends",
+      "displayName": "1 KPIs and trends",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "t1",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Visual gallery\n",
+                "\n",
+                "Synthetic data. Reference only, not part of the demo."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_plain",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(revenue)",
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Counter, formatted"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "k_spark",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(revenue)",
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "period": {
+                  "fieldName": "weekly(week)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Counter with sparkline"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "k_compare",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi",
+                  "fields": [
+                    {
+                      "name": "now",
+                      "expression": "MAX(`revenue_last_4w`)"
+                    },
+                    {
+                      "name": "before",
+                      "expression": "MAX(`revenue_prior_4w`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "now",
+                  "displayName": "Last 4 weeks",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "target": {
+                  "fieldName": "before",
+                  "displayName": "Prior 4 weeks",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Counter vs prior 4 weeks"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "k_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "scorecard",
+                  "fields": [
+                    {
+                      "name": "att",
+                      "expression": "AVG(`attainment`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "att",
+                  "displayName": "Target attainment",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Counter, percent with subtitle",
+                "description": "Average across regions",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "line_events",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "weekly(week)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Line with target line and event marker"
+              },
+              "annotations": [
+                {
+                  "type": "vertical-line",
+                  "encodings": {
+                    "x": {
+                      "dataValue": "2026-06-01T00:00:00.000",
+                      "dataType": "DATETIME"
+                    },
+                    "label": {
+                      "value": "Campaign"
+                    },
+                    "color": {
+                      "value": "#1B3139"
+                    }
+                  }
+                },
+                {
+                  "type": "horizontal-line",
+                  "encodings": {
+                    "y": {
+                      "dataValue": "180000",
+                      "dataType": "INTEGER"
+                    },
+                    "label": {
+                      "value": "Target"
+                    },
+                    "color": {
+                      "value": "#FF3621"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "forecast",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "forecast",
+                  "fields": [
+                    {
+                      "name": "week",
+                      "expression": "`week`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "fc",
+                      "expression": "`fc`"
+                    },
+                    {
+                      "name": "hi",
+                      "expression": "`hi`"
+                    },
+                    {
+                      "name": "lo",
+                      "expression": "`lo`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "forecast-line",
+              "encodings": {
+                "x": {
+                  "fieldName": "week",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "original": {
+                    "fieldName": "revenue",
+                    "displayName": "Actual"
+                  },
+                  "prediction": {
+                    "fieldName": "fc",
+                    "displayName": "Forecast"
+                  },
+                  "predictionUpper": {
+                    "fieldName": "hi"
+                  },
+                  "predictionLower": {
+                    "fieldName": "lo"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Forecast with confidence band (AI_FORECAST)"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "area_stack",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "area",
+              "encodings": {
+                "x": {
+                  "fieldName": "weekly(week)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "East",
+                        "color": "#2272B4"
+                      },
+                      {
+                        "value": "North",
+                        "color": "#D99A00"
+                      },
+                      {
+                        "value": "South",
+                        "color": "#139C80"
+                      },
+                      {
+                        "value": "West",
+                        "color": "#7D55C7"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stacked area"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "facet_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "weekly(week)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Small multiples (facet)"
+              },
+              "facet": {
+                "type": "wrap",
+                "fieldName": "region",
+                "scale": {
+                  "type": "categorical"
+                },
+                "layout": {
+                  "column": {
+                    "type": "count",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "compare",
+      "displayName": "2 Compare and compose",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "bar_h",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Horizontal ranked bar"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_group",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Region"
+                },
+                "y": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Grouped bar"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_100",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Region"
+                },
+                "y": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "100% stacked bar"
+              },
+              "mark": {
+                "layout": "stack-100"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "combo",
+            "queries": [
+              {
+                "name": "combo_primary_1",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "combo_primary_2",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "weekly(week)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week`)"
+                    },
+                    {
+                      "name": "sum(target)",
+                      "expression": "SUM(`target`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "weekly(week)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "layers": [
+                    {
+                      "visual": "bar",
+                      "queryName": "combo_primary_1",
+                      "encodings": {
+                        "label": {
+                          "show": false
+                        },
+                        "value": {
+                          "fields": [
+                            {
+                              "fieldName": "sum(revenue)",
+                              "displayName": "Revenue"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "visual": "line",
+                      "queryName": "combo_primary_2",
+                      "encodings": {
+                        "label": {
+                          "show": false
+                        },
+                        "value": {
+                          "fields": [
+                            {
+                              "fieldName": "sum(target)",
+                              "displayName": "Target"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Combo: bars plus line"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "sum(revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pie"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 6,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "waterfall",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bridge",
+                  "fields": [
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "sum(amount)",
+                      "expression": "SUM(`amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "waterfall",
+              "encodings": {
+                "x": {
+                  "fieldName": "step",
+                  "displayName": "Step",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "Prior revenue",
+                        "New customers",
+                        "Price",
+                        "Churn",
+                        "Discounts"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(amount)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Change (USD K)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Waterfall (bridge)"
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 6,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "scatter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "orders",
+                      "expression": "`orders`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "orders",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Orders"
+                },
+                "y": {
+                  "fieldName": "revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Scatter"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bubble",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "scorecard",
+                  "fields": [
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "margin",
+                      "expression": "`margin`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "`orders`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "margin",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Margin",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "size": {
+                  "fieldName": "orders",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Orders"
+                },
+                "color": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "East",
+                        "color": "#2272B4"
+                      },
+                      {
+                        "value": "North",
+                        "color": "#D99A00"
+                      },
+                      {
+                        "value": "South",
+                        "color": "#139C80"
+                      },
+                      {
+                        "value": "West",
+                        "color": "#7D55C7"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Bubble (scatter with size)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 12,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "heatmap",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                },
+                "y": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Region"
+                },
+                "color": {
+                  "fieldName": "sum(revenue)",
+                  "displayName": "Revenue",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {
+                        "start": "#DCE9F5",
+                        "end": "#0E538B"
+                      }
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Heatmap"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 12,
+            "width": 4,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "flow",
+      "displayName": "3 Flow and distribution",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "funnel",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "funnel",
+                  "fields": [
+                    {
+                      "name": "stage",
+                      "expression": "`stage`"
+                    },
+                    {
+                      "name": "sum(customers)",
+                      "expression": "SUM(`customers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "funnel",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(customers)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Customers"
+                },
+                "y": {
+                  "fieldName": "stage",
+                  "displayName": "Stage",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "Visited",
+                        "Signed up",
+                        "Trial",
+                        "Purchased"
+                      ]
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "stage",
+                  "displayName": "Stage",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "Visited",
+                        "Signed up",
+                        "Trial",
+                        "Purchased"
+                      ]
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Funnel"
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "sankey",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "flow",
+                  "fields": [
+                    {
+                      "name": "source",
+                      "expression": "`source`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "outcome",
+                      "expression": "`outcome`"
+                    },
+                    {
+                      "name": "sum(orders)",
+                      "expression": "SUM(`orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "sankey",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(orders)",
+                  "displayName": "Orders"
+                },
+                "stages": [
+                  {
+                    "fieldName": "source"
+                  },
+                  {
+                    "fieldName": "channel"
+                  },
+                  {
+                    "fieldName": "outcome"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sankey"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "histogram",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "bin(revenue, binWidth=2000)",
+                      "expression": "BIN_FLOOR(`revenue`, 2000)"
+                    },
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "histogram",
+              "encodings": {
+                "x": {
+                  "fieldName": "bin(revenue, binWidth=2000)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Weekly revenue"
+                },
+                "y": {
+                  "fieldName": "count(*)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Rows"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Histogram"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "box",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "min(revenue)",
+                      "expression": "MIN(`revenue`)"
+                    },
+                    {
+                      "name": "q1(revenue)",
+                      "expression": "PERCENTILE(`revenue`, 0.25)"
+                    },
+                    {
+                      "name": "median(revenue)",
+                      "expression": "MEDIAN(`revenue`)"
+                    },
+                    {
+                      "name": "q3(revenue)",
+                      "expression": "PERCENTILE(`revenue`, 0.75)"
+                    },
+                    {
+                      "name": "max(revenue)",
+                      "expression": "MAX(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "box",
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Region"
+                },
+                "y": {
+                  "whiskerStart": {
+                    "fieldName": "min(revenue)"
+                  },
+                  "boxStart": {
+                    "fieldName": "q1(revenue)"
+                  },
+                  "boxMid": {
+                    "fieldName": "median(revenue)"
+                  },
+                  "boxEnd": {
+                    "fieldName": "q3(revenue)"
+                  },
+                  "whiskerEnd": {
+                    "fieldName": "max(revenue)"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Box plot"
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "gantt",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "tasks",
+                  "fields": [
+                    {
+                      "name": "task",
+                      "expression": "`task`"
+                    },
+                    {
+                      "name": "subtask",
+                      "expression": "`subtask`"
+                    },
+                    {
+                      "name": "min(start_at)",
+                      "expression": "MIN(`start_at`)"
+                    },
+                    {
+                      "name": "max(end_at)",
+                      "expression": "MAX(`end_at`)"
+                    },
+                    {
+                      "name": "first(status)",
+                      "expression": "FIRST(`status`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "gantt",
+              "encodings": {
+                "rows": [
+                  {
+                    "fieldName": "task"
+                  },
+                  {
+                    "fieldName": "subtask"
+                  }
+                ],
+                "range": {
+                  "start": {
+                    "fieldName": "min(start_at)"
+                  },
+                  "end": {
+                    "fieldName": "max(end_at)"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "color": {
+                  "fieldName": "first(status)",
+                  "displayName": "Status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "On track",
+                        "color": "#139C80"
+                      },
+                      {
+                        "value": "At risk",
+                        "color": "#FF3621"
+                      },
+                      {
+                        "value": "Planned",
+                        "color": "#2272B4"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Gantt (roadmap)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "maps",
+      "displayName": "4 Maps",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "choropleth",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "states",
+                  "fields": [
+                    {
+                      "name": "state",
+                      "expression": "`state`"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "choropleth-map",
+              "encodings": {
+                "region": {
+                  "regionType": "mapbox-v4-admin",
+                  "admin0": {
+                    "type": "value",
+                    "value": "United States",
+                    "geographicRole": "admin0-name"
+                  },
+                  "admin1": {
+                    "fieldName": "state",
+                    "type": "field",
+                    "geographicRole": "admin1-name"
+                  }
+                },
+                "color": {
+                  "fieldName": "sum(revenue)",
+                  "displayName": "Revenue",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {
+                        "start": "#DCE9F5",
+                        "end": "#0E538B"
+                      }
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Choropleth (US states)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "symbol_map",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cities",
+                  "fields": [
+                    {
+                      "name": "city",
+                      "expression": "`city`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "East",
+                        "color": "#2272B4"
+                      },
+                      {
+                        "value": "North",
+                        "color": "#D99A00"
+                      },
+                      {
+                        "value": "South",
+                        "color": "#139C80"
+                      },
+                      {
+                        "value": "West",
+                        "color": "#7D55C7"
+                      }
+                    ]
+                  }
+                },
+                "size": {
+                  "fieldName": "revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Revenue"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Point map (size and color)"
+              },
+              "mark": {
+                "opacity": 0.7
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "path_map",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "routes",
+                  "fields": [
+                    {
+                      "name": "route",
+                      "expression": "`route`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "stop",
+                      "expression": "`stop`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "path-map",
+              "encodings": {
+                "path": {
+                  "pathType": "longitude-latitude-sequence",
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  },
+                  "order": {
+                    "fieldName": "stop"
+                  }
+                },
+                "color": {
+                  "fieldName": "route",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Route"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Path map (routes)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "tables",
+      "displayName": "5 Tables",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "scorecard",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "scorecard",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "target",
+                      "expression": "`target`"
+                    },
+                    {
+                      "name": "attainment",
+                      "expression": "`attainment`"
+                    },
+                    {
+                      "name": "margin",
+                      "expression": "`margin`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "`orders`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region"
+                  },
+                  {
+                    "fieldName": "revenue",
+                    "displayName": "Revenue",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "target",
+                    "displayName": "Target",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "attainment",
+                    "displayName": "Attainment",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    },
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "1"
+                            },
+                            "operator": ">="
+                          },
+                          "backgroundColor": {
+                            "hex": "#BFE6DC"
+                          }
+                        },
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "1"
+                            },
+                            "operator": "<"
+                          },
+                          "backgroundColor": {
+                            "hex": "#FFD2CC"
+                          }
+                        }
+                      ]
+                    },
+                    "tooltip": {
+                      "templatedText": "{{region}}: revenue divided by target"
+                    }
+                  },
+                  {
+                    "fieldName": "margin",
+                    "displayName": "Margin",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "orders",
+                    "displayName": "Orders"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Table with red/green rules, tooltip"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "pivot",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pivot",
+              "encodings": {
+                "rows": [
+                  {
+                    "fieldName": "region",
+                    "total": {
+                      "show": true
+                    }
+                  }
+                ],
+                "columns": [
+                  {
+                    "fieldName": "channel",
+                    "total": {
+                      "show": true
+                    }
+                  }
+                ],
+                "cell": {
+                  "type": "multi-cell",
+                  "fields": [
+                    {
+                      "fieldName": "sum(revenue)",
+                      "cellType": "text",
+                      "format": {
+                        "type": "number-currency",
+                        "currencyCode": "USD",
+                        "abbreviation": "compact",
+                        "decimalPlaces": {
+                          "type": "max",
+                          "places": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pivot with totals"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "cohort",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cohort",
+                  "fields": [
+                    {
+                      "name": "cohort",
+                      "expression": "`cohort`"
+                    },
+                    {
+                      "name": "month_number",
+                      "expression": "`month_number`"
+                    },
+                    {
+                      "name": "avg(retention)",
+                      "expression": "AVG(`retention`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pivot",
+              "encodings": {
+                "rows": [
+                  {
+                    "fieldName": "cohort"
+                  }
+                ],
+                "columns": [
+                  {
+                    "fieldName": "month_number"
+                  }
+                ],
+                "cell": {
+                  "type": "multi-cell",
+                  "fields": [
+                    {
+                      "fieldName": "avg(retention)",
+                      "cellType": "color-scale",
+                      "format": {
+                        "type": "number-percent",
+                        "decimalPlaces": {
+                          "type": "max",
+                          "places": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cohort retention (pivot, color scale)"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "custom",
+      "displayName": "6 Custom (Vega-Lite, Public Preview)",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "bullet",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "scorecard",
+                  "fields": [
+                    {
+                      "name": "regionName",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "actual",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "goal",
+                      "expression": "SUM(`target`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "regionName"
+                  },
+                  {
+                    "fieldName": "actual"
+                  },
+                  {
+                    "fieldName": "goal"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Bullet chart: actual vs target"
+              },
+              "data": {
+                "queryName": "main_query"
+              },
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v6.json\", \"data\": {\"name\": \"databricks_query\"}, \"width\": \"container\", \"height\": \"container\", \"config\": {\"autosize\": {\"type\": \"fit\", \"contains\": \"padding\"}}, \"encoding\": {\"y\": {\"field\": \"regionName\", \"type\": \"nominal\", \"title\": null}, \"x\": {\"type\": \"quantitative\", \"title\": \"Revenue vs target\", \"axis\": {\"format\": \"$.2s\"}}, \"tooltip\": [{\"field\": \"regionName\"}, {\"field\": \"actual\", \"format\": \"$,.0f\"}, {\"field\": \"goal\", \"format\": \"$,.0f\"}]}, \"layer\": [{\"mark\": {\"type\": \"bar\", \"opacity\": 0.2, \"size\": 24}, \"encoding\": {\"x\": {\"field\": \"goal\"}}}, {\"mark\": {\"type\": \"bar\", \"size\": 10, \"color\": \"#2272B4\"}, \"encoding\": {\"x\": {\"field\": \"actual\"}}}, {\"mark\": {\"type\": \"tick\", \"thickness\": 2, \"size\": 28, \"color\": \"#1B3139\"}, \"encoding\": {\"x\": {\"field\": \"goal\"}}}]}"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "gauge",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "gauge",
+                  "fields": [
+                    {
+                      "name": "att",
+                      "expression": "AVG(`attainment`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "att"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Gauge"
+              },
+              "data": {
+                "queryName": "main_query"
+              },
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v6.json\", \"data\": {\"name\": \"databricks_query\"}, \"width\": \"container\", \"height\": \"container\", \"config\": {\"autosize\": {\"type\": \"fit\", \"contains\": \"padding\"}}, \"layer\": [{\"mark\": {\"type\": \"arc\", \"innerRadius\": 60, \"outerRadius\": 85, \"theta\": -1.5708, \"theta2\": 1.5708, \"color\": \"#EEEDE9\"}}, {\"mark\": {\"type\": \"arc\", \"innerRadius\": 60, \"outerRadius\": 85, \"color\": \"#139C80\"}, \"encoding\": {\"theta\": {\"field\": \"att\", \"type\": \"quantitative\", \"stack\": null, \"scale\": {\"domain\": [0, 1.2], \"range\": [-1.5708, 1.5708]}}}}, {\"mark\": {\"type\": \"text\", \"fontSize\": 24, \"fontWeight\": \"bold\"}, \"encoding\": {\"text\": {\"field\": \"att\", \"type\": \"quantitative\", \"format\": \".0%\"}}}]}"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "vega_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi",
+                  "fields": [
+                    {
+                      "name": "wk",
+                      "expression": "`week`"
+                    },
+                    {
+                      "name": "rv",
+                      "expression": "`revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "wk"
+                  },
+                  {
+                    "fieldName": "rv"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Line via Vega-Lite (full styling control)"
+              },
+              "data": {
+                "queryName": "main_query"
+              },
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\"$schema\": \"https://vega.github.io/schema/vega-lite/v6.json\", \"data\": {\"name\": \"databricks_query\"}, \"width\": \"container\", \"height\": \"container\", \"config\": {\"autosize\": {\"type\": \"fit\", \"contains\": \"padding\"}}, \"mark\": {\"type\": \"line\", \"point\": {\"size\": 80}, \"strokeWidth\": 3}, \"encoding\": {\"x\": {\"field\": \"wk\", \"type\": \"temporal\", \"title\": null}, \"y\": {\"field\": \"rv\", \"type\": \"quantitative\", \"title\": \"Revenue\", \"axis\": {\"format\": \"$.2s\"}}, \"tooltip\": [{\"field\": \"rv\", \"format\": \"$,.0f\"}]}}"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "filters",
+      "displayName": "Filters",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "gf_region",
+            "queries": [
+              {
+                "name": "q",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "q"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Region"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "gf_date",
+            "queries": [
+              {
+                "name": "q",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "week",
+                      "expression": "`week`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "week",
+                    "displayName": "Week",
+                    "queryName": "q"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Week"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "gf_orders",
+            "queries": [
+              {
+                "name": "q",
+                "query": {
+                  "datasetName": "sales",
+                  "fields": [
+                    {
+                      "name": "min(orders)",
+                      "expression": "MIN(`orders`)"
+                    },
+                    {
+                      "name": "max(orders)",
+                      "expression": "MAX(`orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "range-slider",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "orders",
+                    "queryName": "q"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Orders"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F9F7F4",
+        "dark": "#1B3139"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#1B3139",
+        "dark": "#F9F7F4"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#2272B4",
+        "#D99A00",
+        "#139C80",
+        "#7D55C7",
+        "#FF3621"
+      ],
+      "widgetHeaderAlignment": "LEFT",
+      "fontFamily": "DM Sans",
+      "widgetCornerRadius": 8
+    }
+  }
+}
