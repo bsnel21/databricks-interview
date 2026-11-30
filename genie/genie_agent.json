@@ -403,7 +403,7 @@
           {
             "column_name": "recommended_action",
             "description": [
-              "Suggested next step for the call or follow-up, based on the status and main concern, for example 'Offer a payment plan or smaller plan' or 'Fix the payment'."
+              "Suggested next step for the call or follow-up, based on the status and main concern, for example 'Offer to spread out payments' or 'Fix the payment'."
             ],
             "synonyms": [
               "what to say",
@@ -782,7 +782,8 @@
           "PROPORTIONS: never say 'half', 'most', 'majority' or similar unless the percentage was calculated; state the counts instead.\n",
           "NEXT-STEP STAGES of undecided members (same as the dashboard, they do not overlap): 'Said yes, not finished' = renewal_status IN ('Verbal yes only','Ordered, payment not cleared','Paid, no order'). 'Needs a call or note' = renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file'). 'Contacted and noted, no decision' = all other 'No decision yet'. The goal for the first two is 0. 'Not contacted' questions: say that CRM status and call notes can disagree. Never use last_contact_date to say when or whether a member was contacted: it is filled in even for members CRM marks Not Contacted.\n",
           "REPS: assigned_rep NULL means 'No rep assigned'; include those members. Do not rank reps or call them better or worse: groups are small and differences can be chance, and renewals are not credited to a rep's calls. 'Last 7 days' means official_renewal_date > DATE'2026-11-23'.\n",
-          "When giving dollars next to a member count, the dollars must be for exactly those members.\n"
+          "When giving dollars next to a member count, the dollars must be for exactly those members.\n",
+          "WORDING OF VALUE AT RISK: always describe it as 'an estimate weighted by each member's chance of leaving'. Never write that this amount is or could be lost if the members do not renew, or if all of them leave: that larger amount is SUM(annual_value_usd) of those members.\n"
         ]
       }
     ],

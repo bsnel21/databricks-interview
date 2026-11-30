@@ -20,42 +20,70 @@
       "name": "risk_by_group",
       "displayName": "Value at risk by tenure and attendance",
       "queryLines": [
-        "SELECT CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS tenure_group,\n  CASE WHEN attendance_trend = 'Falling' THEN 'Attendance falling' ELSE 'Attendance steady' END AS attendance,\n  value_at_risk_usd\nFROM gold_member_renewal_outlook WHERE is_undecided\n"
+        "SELECT CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS years_as_member, CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS tenure_group, value_at_risk_usd FROM gold_member_renewal_outlook WHERE is_undecided"
       ]
     },
     {
       "name": "kpis",
       "displayName": "kpis",
       "queryLines": [
-        "WITH o AS (\n  SELECT *, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage FROM gold_member_renewal_outlook),\na AS (SELECT COUNT(*) AS members, COUNT_IF(is_officially_renewed) AS renewed, SUM(value_at_risk_usd) AS risk_usd, SUM(annual_value_usd) AS total_value,\n  COUNT_IF(stage = 'Needs a call or note') AS not_reached, COUNT_IF(stage = 'Said yes, not finished') AS unfinished FROM o),\nl AS (SELECT renewal_rate_to_date AS rate FROM gold_renewal_pace WHERE campaign LIKE 'Last year%' AND days_since_open = (SELECT MAX(days_since_open) FROM gold_renewal_pace WHERE campaign LIKE 'This year%'))\nSELECT ROUND(l.rate * a.members) - a.renewed AS behind_members, a.risk_usd, a.not_reached, a.unfinished FROM a CROSS JOIN l"
+        "WITH o AS (SELECT *, CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS years_as_member, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage FROM gold_member_renewal_outlook)\nSELECT years_as_member, SUM(value_at_risk_usd) AS risk_usd, COUNT_IF(stage = 'Needs a call or note') AS not_reached, COUNT_IF(stage = 'Said yes, not finished') AS unfinished\nFROM o GROUP BY years_as_member"
       ]
     },
     {
       "name": "actions",
       "displayName": "actions",
       "queryLines": [
-        "SELECT recommended_action, value_at_risk_usd FROM gold_member_renewal_outlook WHERE is_undecided"
+        "-- Action labels updated Nov 30, 11:47\nSELECT CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS years_as_member, recommended_action, value_at_risk_usd FROM gold_member_renewal_outlook WHERE is_undecided"
       ]
     },
     {
       "name": "rep_work",
       "displayName": "rep_work",
       "queryLines": [
-        "SELECT COALESCE(assigned_rep, 'No rep assigned') AS rep, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage, COUNT(*) AS members FROM gold_member_renewal_outlook WHERE is_undecided GROUP BY ALL"
+        "SELECT CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END AS years_as_member, COALESCE(assigned_rep, 'No rep assigned') AS rep, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage, COUNT(*) AS members FROM gold_member_renewal_outlook WHERE is_undecided GROUP BY ALL"
       ]
     },
     {
       "name": "rep_table",
       "displayName": "rep_table",
       "queryLines": [
-        "WITH o AS (SELECT *, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage FROM gold_member_renewal_outlook)\nSELECT COALESCE(assigned_rep, 'No rep assigned') AS rep,\n  COUNT_IF(stage = 'Needs a call or note') AS not_reached, COUNT_IF(stage = 'Said yes, not finished') AS unfinished,\n  ROUND(SUM(value_at_risk_usd)) AS risk_usd,\n  COUNT_IF(official_renewal_date > DATE'2026-11-23') AS renewed_last_7,\n  COUNT_IF(is_officially_renewed) / COUNT(*) AS share_renewed\nFROM o GROUP BY 1 ORDER BY risk_usd DESC"
+        "WITH o AS (SELECT *, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage FROM gold_member_renewal_outlook WHERE (size(:years_as_member) = 0 OR array_contains(:years_as_member, CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END)))\nSELECT COALESCE(assigned_rep, 'No rep assigned') AS rep,\n  COUNT_IF(stage = 'Needs a call or note') AS not_reached, COUNT_IF(stage = 'Said yes, not finished') AS unfinished,\n  ROUND(SUM(value_at_risk_usd)) AS risk_usd,\n  COUNT_IF(official_renewal_date > DATE'2026-11-23') AS renewed_last_7,\n  COUNT_IF(is_officially_renewed) / COUNT(*) AS share_renewed\nFROM o GROUP BY 1 ORDER BY risk_usd DESC"
+      ],
+      "parameters": [
+        {
+          "displayName": "Years as a member",
+          "keyword": "years_as_member",
+          "dataType": "STRING",
+          "complexType": "MULTI",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": []
+            }
+          }
+        }
       ]
     },
     {
       "name": "call_list",
       "displayName": "call_list",
       "queryLines": [
-        "SELECT call_priority, member_name, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage, value_at_risk_usd, annual_value_usd, renewal_chance, main_concern, recommended_action, COALESCE(assigned_rep, 'No rep assigned') AS rep\nFROM gold_member_renewal_outlook WHERE is_undecided AND call_priority <= 10 ORDER BY call_priority"
+        "-- Action labels updated Nov 30, 11:47\nSELECT call_priority, member_name, CASE WHEN renewal_status IN ('Verbal yes only', 'Ordered, payment not cleared', 'Paid, no order') THEN 'Said yes, not finished'\n    WHEN renewal_status = 'No decision yet' AND (crm_renewal_status = 'Not Contacted' OR main_concern = 'No note on file') THEN 'Needs a call or note'\n    WHEN renewal_status = 'No decision yet' THEN 'Contacted and noted, no decision' END AS stage, value_at_risk_usd, main_concern, recommended_action, COALESCE(assigned_rep, 'No rep assigned') AS rep\nFROM gold_member_renewal_outlook WHERE is_undecided AND (size(:years_as_member) = 0 OR array_contains(:years_as_member, CASE tenure_group WHEN 'First year' THEN 'Year 1' WHEN '2 to 4 years' THEN 'Years 2 to 4' ELSE 'Years 5 and up' END)) ORDER BY call_priority LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "Years as a member",
+          "keyword": "years_as_member",
+          "dataType": "STRING",
+          "complexType": "MULTI",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": []
+            }
+          }
+        }
       ]
     }
   ],
@@ -69,11 +97,13 @@
             "name": "title",
             "multilineTextboxSpec": {
               "lines": [
-                "# The fans you just won are the most at risk\n",
+                "# You grew the crowd. Now keep the fans you won.\n",
                 "\n",
-                "First-year members are 25% of members but 57% of the $1.1M of 2027 revenue at risk. We are 75 renewals behind last year's pace. **Two actions to take now: call the 184 members with no contact or no call note on record, and finish the paperwork for 116 who already said yes.**\n",
+                "**The problem:** Renewals are 6 points behind last year at the same point (63.8% vs 69.8%), and an estimated $1.1M of 2027 revenue is at risk. First-year members are 25% of members but 57% of that risk.\n",
                 "\n",
-                "*Synthetic data for demonstration. Not real Mariners figures. As of November 30, 2026. Revenue at risk is an estimate. Renewed means a 2027 order exists and the first payment cleared.*\n"
+                "**What to do now:** Start with first-year members. Reach the 184 undecided members with no contact or no call note, and finish the renewals of the 116 who already said yes.\n",
+                "\n",
+                "*Synthetic data for demonstration. Not real Mariners figures. As of November 30, 2026. Renewed means a 2027 order exists and the first payment cleared.*\n"
               ]
             }
           },
@@ -81,205 +111,7 @@
             "x": 0,
             "y": 0,
             "width": 12,
-            "height": 4
-          }
-        },
-        {
-          "widget": {
-            "name": "kpi_behind",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "kpis",
-                  "fields": [
-                    {
-                      "name": "behind_members",
-                      "expression": "SUM(`behind_members`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "behind_members",
-                  "displayName": "Renewals behind last year",
-                  "format": {
-                    "type": "number",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Renewals behind last year",
-                "showDescription": true,
-                "description": "Goal: 0. Same day last year"
-              }
-            }
-          },
-          "position": {
-            "x": 6,
-            "y": 4,
-            "width": 3,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "kpi_risk",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "kpis",
-                  "fields": [
-                    {
-                      "name": "risk_usd",
-                      "expression": "SUM(`risk_usd`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "risk_usd",
-                  "displayName": "2027 revenue at risk",
-                  "format": {
-                    "type": "number-currency",
-                    "currencyCode": "USD",
-                    "abbreviation": "compact",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 2
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "2027 revenue at risk",
-                "showDescription": true,
-                "description": "17% of $6.75M. An estimate"
-              }
-            }
-          },
-          "position": {
-            "x": 9,
-            "y": 4,
-            "width": 3,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "kpi_not_reached",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "kpis",
-                  "fields": [
-                    {
-                      "name": "not_reached",
-                      "expression": "SUM(`not_reached`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "not_reached",
-                  "displayName": "Needs a call or note",
-                  "format": {
-                    "type": "number",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Needs a call or note",
-                "showDescription": true,
-                "description": "Goal: 0. $482K at risk"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 4,
-            "width": 3,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "kpi_unfinished",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "kpis",
-                  "fields": [
-                    {
-                      "name": "unfinished",
-                      "expression": "SUM(`unfinished`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "unfinished",
-                  "displayName": "Said yes, not finished",
-                  "format": {
-                    "type": "number",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Said yes, not finished",
-                "showDescription": true,
-                "description": "Goal: 0. $648K in annual value"
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 4,
-            "width": 3,
-            "height": 3
+            "height": 5
           }
         },
         {
@@ -360,13 +192,13 @@
                 "showTitle": true,
                 "title": "Defining 'Members Renewed'",
                 "showDescription": true,
-                "description": "Official = order placed and first payment cleared"
+                "description": "All members. Official = order and payment cleared"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 7,
+            "y": 5,
             "width": 5,
             "height": 6
           }
@@ -444,15 +276,295 @@
                 "showTitle": true,
                 "title": "Are we keeping pace with last year?",
                 "showDescription": true,
-                "description": "Share of members renewed, by days since renewals opened"
+                "description": "All members. Share renewed, by days since renewals opened"
               }
             }
           },
           "position": {
             "x": 5,
-            "y": 7,
+            "y": 5,
             "width": 7,
             "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_years",
+            "queries": [
+              {
+                "name": "q_kpis",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "years_as_member",
+                      "expression": "`years_as_member`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_risk_by_group",
+                "query": {
+                  "datasetName": "risk_by_group",
+                  "fields": [
+                    {
+                      "name": "years_as_member",
+                      "expression": "`years_as_member`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_actions",
+                "query": {
+                  "datasetName": "actions",
+                  "fields": [
+                    {
+                      "name": "years_as_member",
+                      "expression": "`years_as_member`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_rep_work",
+                "query": {
+                  "datasetName": "rep_work",
+                  "fields": [
+                    {
+                      "name": "years_as_member",
+                      "expression": "`years_as_member`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_rep_table",
+                "query": {
+                  "datasetName": "rep_table",
+                  "parameters": [
+                    {
+                      "name": "years_as_member",
+                      "keyword": "years_as_member"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_call_list",
+                "query": {
+                  "datasetName": "call_list",
+                  "parameters": [
+                    {
+                      "name": "years_as_member",
+                      "keyword": "years_as_member"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "years_as_member",
+                    "displayName": "Years as a member",
+                    "queryName": "q_kpis"
+                  },
+                  {
+                    "fieldName": "years_as_member",
+                    "displayName": "Years as a member",
+                    "queryName": "q_risk_by_group"
+                  },
+                  {
+                    "fieldName": "years_as_member",
+                    "displayName": "Years as a member",
+                    "queryName": "q_actions"
+                  },
+                  {
+                    "fieldName": "years_as_member",
+                    "displayName": "Years as a member",
+                    "queryName": "q_rep_work"
+                  },
+                  {
+                    "parameterName": "years_as_member",
+                    "queryName": "q_rep_table"
+                  },
+                  {
+                    "parameterName": "years_as_member",
+                    "queryName": "q_call_list"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Years as a member"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_not_reached",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "not_reached",
+                      "expression": "SUM(`not_reached`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "not_reached",
+                  "displayName": "Needs a call or note",
+                  "format": {
+                    "type": "number",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Needs a call or note",
+                "showDescription": true,
+                "description": "Goal: 0"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_unfinished",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "unfinished",
+                      "expression": "SUM(`unfinished`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "unfinished",
+                  "displayName": "Said yes, not finished",
+                  "format": {
+                    "type": "number",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Said yes, not finished",
+                "showDescription": true,
+                "description": "Goal: 0"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 13,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "risk_usd",
+                      "expression": "SUM(`risk_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "risk_usd",
+                  "displayName": "2027 revenue at risk",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "2027 revenue at risk",
+                "showDescription": true,
+                "description": "Estimate, undecided only"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 13,
+            "width": 4,
+            "height": 3
           }
         },
         {
@@ -471,10 +583,6 @@
                     {
                       "name": "tenure_group",
                       "expression": "`tenure_group`"
-                    },
-                    {
-                      "name": "attendance",
-                      "expression": "`attendance`"
                     }
                   ],
                   "disaggregated": false
@@ -508,35 +616,21 @@
                     }
                   }
                 },
-                "color": {
-                  "fieldName": "attendance",
-                  "displayName": "Ticket use",
-                  "scale": {
-                    "type": "categorical",
-                    "mappings": [
-                      {
-                        "value": "Attendance falling",
-                        "color": "#FF3621"
-                      },
-                      {
-                        "value": "Attendance steady",
-                        "color": "#2272B4"
-                      }
-                    ]
-                  }
+                "label": {
+                  "show": true
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Where is the money at risk?",
                 "showDescription": true,
-                "description": "Falling = ticket use down 20+ points mid-season"
+                "description": "Estimated, undecided members, by years as a member"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 13,
+            "y": 16,
             "width": 5,
             "height": 6
           }
@@ -607,7 +701,7 @@
           },
           "position": {
             "x": 5,
-            "y": 13,
+            "y": 16,
             "width": 7,
             "height": 6
           }
@@ -691,7 +785,7 @@
           },
           "position": {
             "x": 0,
-            "y": 19,
+            "y": 22,
             "width": 5,
             "height": 7
           }
@@ -812,7 +906,7 @@
           },
           "position": {
             "x": 5,
-            "y": 19,
+            "y": 22,
             "width": 7,
             "height": 7
           }
@@ -907,13 +1001,13 @@
                 "showTitle": true,
                 "title": "Who to call first",
                 "showDescription": true,
-                "description": "Top 10 undecided members by estimated revenue at risk. Ask Genie for more."
+                "description": "Top 10 undecided by estimated revenue at risk. Ask Genie for more."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 26,
+            "y": 29,
             "width": 12,
             "height": 9
           }
@@ -925,7 +1019,8 @@
               "lines": [
                 "### How to read this\n",
                 "\n",
-                "- **Renewals behind last year:** 803 renewed. Matching last year's 69.8% by day 60 would be 878. Renewal dates are assumed (October 1 to January 15).\n",
+                "- **Years as a member filter:** changes the call, paperwork and revenue-at-risk cards, the risk and next-action charts, the rep views and the call list. Anything marked \"All members\" and the headline do not change.\n",
+                "- **Behind last year:** 803 of 1,258 members renewed (63.8%). Last year 69.8% had renewed by the same day, which would be 878. Renewal dates are assumed (October 1 to January 15).\n",
                 "- **Revenue at risk:** annual value x the chance of leaving, for undecided members only. The chance comes from similar members last year who were still undecided on the same date.\n",
                 "- **Needs a call or note:** no decision, and CRM says not contacted or there is no call note on file.\n",
                 "- **Said yes, not finished:** a verbal yes, an order whose payment has not cleared, or a payment with no order.\n",
@@ -936,7 +1031,7 @@
           },
           "position": {
             "x": 0,
-            "y": 35,
+            "y": 38,
             "width": 12,
             "height": 6
           }
