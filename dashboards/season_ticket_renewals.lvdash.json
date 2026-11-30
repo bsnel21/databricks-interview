@@ -101,7 +101,12 @@
                 "\n",
                 "**The problem:** Renewals are 6 points behind last year at the same point (63.8% vs 69.8%), and an estimated $1.1M of 2027 revenue is at risk. First-year members are 25% of members but 57% of that risk.\n",
                 "\n",
-                "**What to do now:** Start with first-year members. Reach the 184 undecided members with no contact or no call note, and finish the renewals of the 116 who already said yes.\n",
+                "**Proposed Solution:**\n",
+                "\n",
+                "1. **Define retention once.** Connect the data across our systems, and count a member as renewed only when ticketing has an order and finance has the payment.\n",
+                "2. **Know what to call about.** AI reads the call notes that went unused before and finds each member's main concern. No note? The first call is to find out why.\n",
+                "3. **Act now, starting with first-year members.** Reach the 184 undecided members with no contact or no call note, and finish the renewals of the 116 who already said yes.\n",
+                "4. **Track the work.** See each rep's open work and completed renewals in one place.\n",
                 "\n",
                 "*Synthetic data for demonstration. Not real Mariners figures. As of November 30, 2026. Renewed means a 2027 order exists and the first payment cleared.*\n"
               ]
@@ -111,7 +116,7 @@
             "x": 0,
             "y": 0,
             "width": 12,
-            "height": 5
+            "height": 6
           }
         },
         {
@@ -198,7 +203,7 @@
           },
           "position": {
             "x": 0,
-            "y": 5,
+            "y": 6,
             "width": 5,
             "height": 6
           }
@@ -282,7 +287,7 @@
           },
           "position": {
             "x": 5,
-            "y": 5,
+            "y": 6,
             "width": 7,
             "height": 6
           }
@@ -413,7 +418,7 @@
           },
           "position": {
             "x": 0,
-            "y": 11,
+            "y": 12,
             "width": 4,
             "height": 2
           }
@@ -462,7 +467,7 @@
           },
           "position": {
             "x": 0,
-            "y": 13,
+            "y": 14,
             "width": 4,
             "height": 3
           }
@@ -511,7 +516,7 @@
           },
           "position": {
             "x": 4,
-            "y": 13,
+            "y": 14,
             "width": 4,
             "height": 3
           }
@@ -562,7 +567,7 @@
           },
           "position": {
             "x": 8,
-            "y": 13,
+            "y": 14,
             "width": 4,
             "height": 3
           }
@@ -630,7 +635,7 @@
           },
           "position": {
             "x": 0,
-            "y": 16,
+            "y": 17,
             "width": 5,
             "height": 6
           }
@@ -701,7 +706,7 @@
           },
           "position": {
             "x": 5,
-            "y": 16,
+            "y": 17,
             "width": 7,
             "height": 6
           }
@@ -785,7 +790,7 @@
           },
           "position": {
             "x": 0,
-            "y": 22,
+            "y": 23,
             "width": 5,
             "height": 7
           }
@@ -906,7 +911,7 @@
           },
           "position": {
             "x": 5,
-            "y": 22,
+            "y": 23,
             "width": 7,
             "height": 7
           }
@@ -1007,7 +1012,7 @@
           },
           "position": {
             "x": 0,
-            "y": 29,
+            "y": 30,
             "width": 12,
             "height": 9
           }
@@ -1031,7 +1036,7 @@
           },
           "position": {
             "x": 0,
-            "y": 38,
+            "y": 39,
             "width": 12,
             "height": 6
           }
